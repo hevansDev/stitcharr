@@ -1,6 +1,7 @@
 """The hosted version against a real, throwaway Postgres. Skipped without one."""
 import glob
 import json
+import re
 from urllib.parse import parse_qs, urlparse
 import shutil
 import socket
@@ -373,6 +374,14 @@ def test_feedback_keeps_the_message_and_only_the_listed_details(world, capsys):
     assert admin.safe(row["message"]) == "It ?[31mbroke"
     codes = [visitor.post("/api/feedback", json={"message": "again"}).status_code for _ in range(10)]
     assert codes[-1] == 429
+
+
+def test_the_sites_files_change_address_when_they_change(world):
+    visitor = world[0]()
+    page = visitor.get("/").text
+    for name in ("web.js", "web.css"):
+        [address] = re.findall(rf'/static/{name}\?v=[0-9a-f]{{12}}', page)
+        assert visitor.get(address).status_code == 200
 
 
 @pytest.fixture

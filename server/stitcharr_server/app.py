@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Hugh Evans
 """The API and the web app. Everything a person owns is looked up by the signed-in
 user's id, never by anything the browser says about who they are."""
+import hashlib
 import html
 import json
 import os
@@ -29,6 +30,11 @@ from floss_matcher.store import EMPTY, merge, normalise
 from stitcharr_server import auth, db
 
 STATIC = Path(__file__).parent / "static"
+
+
+def asset(name: str) -> str:
+    """A file's address changes with its contents, so no cache in front of the server can serve an old one."""
+    return f"/static/{name}?v={hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:12]}"
 USERNAME = re.compile(r"[a-z0-9_]{3,20}")
 THREAD = re.compile(r"(dmc|anchor|cosmo|madeira)\|[A-Za-z0-9 ]{1,12}")
 MAX_STATE, MAX_PDF, MAX_PROGRESS, MAX_PATTERNS = 1_000_000, 30_000_000, 2_000_000, 50
@@ -50,6 +56,12 @@ HEADERS = {
                                "img-src 'self' data:; font-src data:; connect-src 'self'; form-action 'self'; "
                                "base-uri 'none'; frame-ancestors 'none'",
 }
+
+
+def plain_page(body: str) -> str:
+    """The small page for approving an app or an invitation."""
+    page = (STATIC / "link.html").read_text(encoding="utf-8").replace("{{BODY}}", body)
+    return page.replace("/static/web.css", asset("web.css")).replace("/static/link.js", asset("link.js"))
 
 
 class Secret(BaseModel):
@@ -209,8 +221,8 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         page = build_page(dict(state, library=library.list_patterns(patterns(found))) if found else None)
         web = json.dumps({"rev": rev, "username": found["username"] if found else None, "state": state,
                           "providers": {k: p["name"] for k, p in providers.items()}}).replace("<", "\\u003c")
-        extra = ('<link rel="stylesheet" href="/static/web.css">'
-                 f'<script>window.__WEB__={web};</script><script src="/static/web.js"></script>')
+        extra = (f'<link rel="stylesheet" href="{asset("web.css")}">'
+                 f'<script>window.__WEB__={web};</script><script src="{asset("web.js")}"></script>')
         head, _, tail = page.rpartition("</body>")
         return head + extra + "</body>" + tail
 
@@ -302,7 +314,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         else:
             body = "<p>Sign in to connect your app. A new account is made if you don’t have one.</p>" + "".join(
                 f'<a class="button" href="/auth/{k}?then={code}">Continue with {p["name"]}</a>' for k, p in providers.items())
-        return (STATIC / "link.html").read_text(encoding="utf-8").replace("{{BODY}}", body)
+        return plain_page(body)
 
     @app.post("/api/device/{code}/approve")
     def approve_device(code: str, me=Depends(user)):
@@ -553,7 +565,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         else:
             body = f"<p><b>{html.escape(row['username'])}</b> has invited you to Stitcharr. Sign in to be friends.</p>" + "".join(
                 f'<a class="button" href="/auth/{k}?then={token}">Continue with {p["name"]}</a>' for k, p in providers.items())
-        return (STATIC / "link.html").read_text(encoding="utf-8").replace("{{BODY}}", body)
+        return plain_page(body)
 
     @app.post("/api/invites/{token}/accept")
     def accept_invite(token: str, me=Depends(user)):
