@@ -16,3 +16,5 @@ body.login{font:16px -apple-system,system-ui,sans-serif;margin:0;background:#efe
 .fr-shade{display:flex;flex-direction:column;gap:3px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;min-width:0}
 .fr-shade span{display:block;height:48px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
 .fr-shade small{font-size:11px;line-height:1.3}
+.set-check{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px;margin:0}
+.set-check input{margin:0}

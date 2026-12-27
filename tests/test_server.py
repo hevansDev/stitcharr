@@ -333,6 +333,19 @@ def test_an_invitation_makes_one_friend(world):
     assert "has been used" in eve.get(f"/invite/{token}").text
 
 
+def test_privacy_settings_hide_a_person_and_their_stash(world):
+    person = world[0]
+    ann, bob = person("ann"), person("bob")
+    bob.post("/api/sync", json={"base": None, "state": stash(("dmc|310", 1))})
+    assert bob.get("/api/me/privacy").json() == {"suggestable": True, "share_stash": True}
+    assert bob.put("/api/me/privacy", json={"suggestable": False, "share_stash": False}).status_code == 200
+    assert ann.get("/api/suggested").json() == []
+    ann.post("/api/friends", json={"username": "bob"})
+    bob.post("/api/friends/ann/accept")
+    assert ann.get("/api/friends/bob/stash").json() == {}
+    assert ann.get("/api/lookup", params={"threads": "dmc|310"}).json() == {"dmc|310": []}
+
+
 @pytest.fixture
 def live(server, tmp_path):
     uvicorn = pytest.importorskip("uvicorn")
@@ -413,7 +426,7 @@ def add_thread(page, text):
 
 def join(page, name):
     as_person(page, page.url, name)
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=settings]")
     page.click("[data-acct=signin]")
     page.wait_for_selector(f"text=Signed in as {name}", state="attached")
     page.wait_for_selector("text=Synced at", state="attached")
@@ -453,7 +466,7 @@ def test_in_a_browser(live, browser, tmp_path):
     assert "310" in elsewhere.inner_text("#tres")
     add_thread(elsewhere, "dmc 666")
     elsewhere.wait_for_timeout(2500)
-    bob.click("[data-tab=sources]")
+    bob.click("[data-tab=settings]")
     bob.click("[data-acct=sync]")
     bob.wait_for_selector("#tres >> text=666", state="attached")  # the site's policy forbids eval
 
@@ -474,7 +487,7 @@ def test_in_a_browser(live, browser, tmp_path):
     assert "bob’s stash · 2 threads, 3 skeins" in ann.text_content("#frstash")
     ann.screenshot(path=str(tmp_path / "theirs.png"))
 
-    bob.click("[data-tab=friends]")
+    bob.click("[data-tab=settings]")
     bob.screenshot(path=str(tmp_path / "me.png"))  # any real picture will do
     with bob.expect_file_chooser() as chooser:
         bob.click("#frpic")
@@ -491,7 +504,15 @@ def test_in_a_browser(live, browser, tmp_path):
     cat.context.close()
     bob.screenshot(path=str(tmp_path / "friends.png"), full_page=True)
 
-    bob.click("[data-tab=sources]")
+    bob.click("[data-tab=settings]")
+    bob.uncheck("#setsuggest")
+    bob.set_viewport_size({"width": 360, "height": 740})
+    bob.screenshot(path=str(tmp_path / "settings.png"), full_page=True)
+    assert bob.evaluate_handle("document.documentElement").evaluate("e => e.scrollWidth") <= 360
+    bob.fill("#setuser", "bobby")
+    bob.press("#setuser", "Enter")
+    bob.wait_for_selector("#setuser[value=bobby]", state="attached")
+    bob.click("[data-tab=settings]")
     bob.click("[data-acct=signout]")
     bob.wait_for_selector("text=No account needed", state="attached")
     bob.click("[data-tab=threads]")

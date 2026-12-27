@@ -14,7 +14,7 @@ def command(page):
 
 def test_the_panel_waits_to_be_told_and_then_offers_sign_in(open_page):
     page = open_page(stash("dmc|310"))
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=settings]")
     assert not page.is_visible("#acct")
     page.evaluate("window.__account({username: null})")
     assert "No account needed" in page.inner_text("#acct")

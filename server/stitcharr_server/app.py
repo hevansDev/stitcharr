@@ -55,6 +55,11 @@ class Name(BaseModel):
     username: str = Field(max_length=40)
 
 
+class Privacy(BaseModel):
+    suggestable: bool
+    share_stash: bool
+
+
 class SkeinRequest(BaseModel):
     to: list[str] = Field(min_length=1, max_length=50)
     thread: str = Field(max_length=30)
@@ -169,6 +174,8 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
 
     def owned(c, user_id) -> dict:
         """The only part of a stash a friend ever sees: which threads, and how many."""
+        if not c.execute("SELECT share_stash FROM users WHERE id = %s", (user_id,)).fetchone()["share_stash"]:
+            return {}
         items = saved(c, user_id)[1].get("items", [])
         return {i["k"]: i["q"] for i in items if i.get("q", 1) > 0 and THREAD.fullmatch(i["k"])}
 
@@ -305,6 +312,18 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     def who_am_i(found=Depends(signed_in)):
         return {"username": found["username"] if found else None,
                 "providers": {k: p["name"] for k, p in providers.items()}}
+
+    @app.get("/api/me/privacy")
+    def privacy(me=Depends(user)):
+        with pool.connection() as c:
+            return c.execute("SELECT suggestable, share_stash FROM users WHERE id = %s", (me["id"],)).fetchone()
+
+    @app.put("/api/me/privacy")
+    def set_privacy(form: Privacy, me=Depends(user)):
+        with pool.connection() as c:
+            c.execute("UPDATE users SET suggestable = %s, share_stash = %s WHERE id = %s",
+                      (form.suggestable, form.share_stash, me["id"]))
+        return {}
 
     @app.post("/api/me/name")
     def rename(form: Name, me=Depends(user)):
@@ -493,7 +512,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         """People who have used Stitcharr lately and aren't already linked to you."""
         with pool.connection() as c:
             rows = c.execute(
-                "SELECT u.username FROM users u WHERE u.id <> %(me)s AND u.seen > now() - make_interval(days => %(days)s) "
+                "SELECT u.username FROM users u WHERE u.id <> %(me)s AND u.suggestable AND u.seen > now() - make_interval(days => %(days)s) "
                 "AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = u.id AND f.addressee = %(me)s) "
                 "OR (f.addressee = u.id AND f.requester = %(me)s)) ORDER BY u.seen DESC LIMIT 100",
                 {"me": me["id"], "days": ACTIVE_DAYS}).fetchall()

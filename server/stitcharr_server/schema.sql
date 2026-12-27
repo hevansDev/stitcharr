@@ -57,3 +57,6 @@ CREATE TABLE IF NOT EXISTS invitations (
     from_id    bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     expires    timestamptz NOT NULL
 );
+-- What a person lets others see. Both start on.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS suggestable boolean NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS share_stash boolean NOT NULL DEFAULT true;

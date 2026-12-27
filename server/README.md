@@ -44,7 +44,8 @@ apps. Patterns and stitching progress stay where they were added.
 ## What people can see
 
 Anyone signed in can see the usernames and pictures of people active in the last
-30 days, as suggested friends. Friends, added by request or by a single-use invite
+30 days, as suggested friends. The Settings tab turns that off, and can also hide
+a stash from friends. Friends, added by request or by a single-use invite
 link, also see each other's thread numbers and skein counts. Box locations,
 palettes, patterns and progress stay with their owner. Whoever runs the server
 can read everything in it.

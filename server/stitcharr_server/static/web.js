@@ -169,12 +169,6 @@ async function account({op, provider}) {
       await api('POST', '/api/logout');
       if (note.startsWith('Synced')) localStorage.removeItem(KEY);  // nothing left that the account lacks
       location.reload();
-    } else if (op === 'rename') {
-      const name = prompt('New username (friends find you by it):', user);
-      if (!name) return;
-      const answer = await api('POST', '/api/me/name', {username: name});
-      if (kept || localStorage.getItem(KEY)) { localStorage.setItem('stitcharr.user.' + answer.username, localStorage.getItem(KEY)); localStorage.removeItem(KEY); }
-      location.reload();
     } else if (op === 'delete') {
       const name = prompt('This deletes your account, stash and patterns from the server for good. Type your username to confirm:');
       if (!name) return;
@@ -233,9 +227,9 @@ async function shrink(file) {
   canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 160, 160);
   return new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
 }
-document.querySelector('[data-tab=sources]').insertAdjacentHTML('beforebegin',
+document.querySelector('[data-tab=settings]').insertAdjacentHTML('beforebegin',
   '<a class="tab-item" data-tab="friends" role="tab" tabindex="0" aria-controls="p-friends" aria-selected="false"><span class="icon icon-person"></span><span class="tab-label">Friends</span><span class="fr-badge" id="frbadge" hidden></span></a>');
-el('p-sources').insertAdjacentHTML('beforebegin', `<div class="page" id="p-friends" role="tabpanel">` + (user ? `
+el('p-settings').insertAdjacentHTML('beforebegin', `<div class="page" id="p-friends" role="tabpanel">` + (user ? `
  <div id="frerr" class="err" role="alert" hidden></div>
  <div id="frreq"></div>
  <div class="hd">Who has a thread?</div>
@@ -252,11 +246,19 @@ el('p-sources').insertAdjacentHTML('beforebegin', `<div class="page" id="p-frien
  <div id="frlist"></div>
  <div id="frstash"></div>
  <div id="frsuggest"></div>
- <div class="hd">Your picture</div>
- <div class="row">${face(user)}<div class="t"><small>Shown to anyone signed in to Stitcharr.</small></div><button class="mini" id="frpic">Choose</button><button class="mini" id="frnopic">Remove</button></div>
  <div class="note">Your username is <b>${esc(user)}</b>. Friends see which threads you have and how many skeins, never your boxes or patterns.</div>`
  : `<div class="note">Friends need an account, so there’s somewhere to find each other. Everything else works without one.</div>
  <div class="pad"><button class="btn btn-primary btn-block" id="frjoin">Sign in</button></div>`) + `</div>`);
+// Who you are and what others see, above the settings every copy of Stitcharr has.
+if (user) el('p-settings').insertAdjacentHTML('afterbegin', `
+ <div id="seterr" class="err" role="alert" hidden></div>
+ <div class="hd">Profile</div>
+ <div class="row">${face(user)}<div class="t"><b>Picture</b><small>Shown to anyone signed in.</small></div><button class="mini" id="frpic">Choose</button><button class="mini" id="frnopic">Remove</button></div>
+ <form class="pad" id="setname"><label for="setuser">Username (friends find you by it)</label><input type="text" id="setuser" value="${esc(user)}" maxlength="20" autocomplete="off" autocapitalize="none"><button class="btn btn-primary btn-block">Save username</button></form>
+ <div class="hd">Privacy</div>
+ <div class="src"><label class="set-check"><input type="checkbox" id="setsuggest" disabled> Suggest me to other people</label>
+  <label class="set-check"><input type="checkbox" id="setshare" disabled> Let friends see my stash</label>
+  <small>Friends never see your boxes or patterns. Stitcharr doesn’t collect your email address.</small></div>`);
 el('p-sources').querySelectorAll('.src').forEach(s => s.childNodes.forEach(n => {
   if (n.nodeType === 3) n.textContent = n.textContent.replace('read on your computer', 'read on the Stitcharr server');
 }));
@@ -296,6 +298,28 @@ function friends() {
   }
   el('frpic').onclick = () => pictureInput.click();
   el('frnopic').onclick = async () => { await api('DELETE', '/api/me/picture').catch(oops); pictureVersion = Date.now(); redraw(); };
+  const setErr = e => { el('seterr').textContent = e ? e.message : ''; el('seterr').hidden = !e; };
+  el('setname').onsubmit = async e => {
+    e.preventDefault(); setErr();
+    const name = el('setuser').value.trim().toLowerCase();
+    if (!name || name === user) return;
+    try {
+      const answer = await api('POST', '/api/me/name', {username: name});
+      const data = localStorage.getItem(KEY);
+      if (data) { localStorage.setItem('stitcharr.user.' + answer.username, data); localStorage.removeItem(KEY); }
+      location.reload();
+    } catch (x) { setErr(x); }
+  };
+  const boxes = [el('setsuggest'), el('setshare')];
+  api('GET', '/api/me/privacy').then(p => {
+    boxes[0].checked = p.suggestable; boxes[1].checked = p.share_stash;
+    boxes.forEach(b => { b.disabled = false; });
+  }).catch(setErr);
+  boxes.forEach(b => { b.onchange = async () => {
+    setErr();
+    try { await api('PUT', '/api/me/privacy', {suggestable: boxes[0].checked, share_stash: boxes[1].checked}); }
+    catch (x) { b.checked = !b.checked; setErr(x); }
+  }; });
   el('frinvite').onclick = async () => {
     try { el('frlink').value = (await api('POST', '/api/invites')).url; el('frlinkbox').hidden = false; el('frlink').select(); }
     catch (e) { oops(e); }

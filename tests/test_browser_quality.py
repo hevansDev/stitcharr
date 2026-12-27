@@ -6,7 +6,7 @@ import pytest
 
 from conftest import DATA, stash
 
-TABS = ["match", "threads", "pattern", "palettes", "compare", "sources"]
+TABS = ["match", "threads", "pattern", "palettes", "compare", "settings", "sources"]
 WIDTHS = [320, 375, 1280]
 
 
@@ -157,7 +157,7 @@ def test_the_page_can_be_zoomed(page):
 def test_the_screens_and_regions_are_labelled_for_screen_readers(open_page):
     page = open_page(busy_state())
     assert page.get_attribute("[role=tablist]", "aria-label")
-    assert page.locator("[role=tab]").count() == 6
+    assert page.locator("[role=tab]").count() == 7
     assert page.locator("[role=main], main").count() >= 1
     assert page.locator("[role=tab][aria-selected=true]").count() == 1
 
@@ -306,7 +306,7 @@ def test_the_scoring_number_is_hidden_until_asked_for(open_page):
     page.fill("#code", "321")
     page.dispatch_event("#code", "input")
     assert "ΔE" not in page.inner_text("#res")
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=settings]")
     page.check("#showde")
     page.click("[data-tab=match]")
     assert "ΔE" in page.inner_text("#res")
@@ -441,10 +441,10 @@ def long_placed_state(n=40):
     return state, keys
 
 
-def test_tabs_are_called_search_my_stash_patterns_palettes_compare_and_about(open_page):
+def test_tabs_are_called_search_my_stash_patterns_palettes_compare_settings_and_about(open_page):
     page = open_page(stash("dmc|310"))
     labels = page.eval_on_selector_all(".tab-label", "els => els.map(e => e.textContent.trim())")
-    assert labels == ["Search", "My stash", "Patterns", "Palettes", "Compare", "About"]
+    assert labels == ["Search", "My stash", "Patterns", "Palettes", "Compare", "Settings", "About"]
     for tab, title in zip(TABS, labels):
         page.click(f"[data-tab={tab}]")
         assert page.inner_text("#ttl").strip() == title
@@ -526,13 +526,10 @@ def _is_dark(rgb):
     return sum(nums) / 3 < 60
 
 
-def test_appearance_and_delta_e_are_at_the_top_of_about(open_page):
+def test_appearance_and_delta_e_are_on_the_settings_tab(open_page):
     page = open_page()
-    page.click("[data-tab=sources]")
-    ys = page.evaluate("""() => ({theme: document.getElementById('theme').getBoundingClientRect().top,
-        de: document.getElementById('showde').getBoundingClientRect().top,
-        licence: [...document.querySelectorAll('#p-sources .hd')].find(h => h.textContent.trim() === 'Licence').getBoundingClientRect().top})""")
-    assert ys["theme"] < ys["licence"] and ys["de"] < ys["licence"]
+    page.click("[data-tab=settings]")
+    assert page.is_visible("#p-settings #theme") and page.is_visible("#p-settings #showde")
     assert page.locator("#theme").bounding_box()["height"] >= 44
     assert page.eval_on_selector_all("#theme option", "o => o.map(x => x.value)") == ["system", "light", "dark"]
     assert page.locator("label[for=theme]").count() == 1
@@ -545,12 +542,12 @@ def test_system_follows_the_device_light_and_dark(open_page):
 
 def test_choosing_dark_overrides_a_light_device_and_light_overrides_a_dark_one(open_page):
     page = open_page(scheme="light")
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=settings]")
     page.select_option("#theme", "dark")
     assert _is_dark(_bg(page))
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     dark = open_page(scheme="dark")
-    dark.click("[data-tab=sources]")
+    dark.click("[data-tab=settings]")
     dark.select_option("#theme", "light")
     assert not _is_dark(_bg(dark))
     dark.select_option("#theme", "system")
@@ -560,19 +557,19 @@ def test_choosing_dark_overrides_a_light_device_and_light_overrides_a_dark_one(o
 
 def test_the_chosen_appearance_is_saved_and_restored(open_page):
     page = open_page(scheme="light")
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=settings]")
     page.select_option("#theme", "dark")
     state = json.loads(page.evaluate("window.__collJSON"))
     assert state["theme"] == "dark"
     again = open_page(state, scheme="light")
     assert _is_dark(_bg(again))
-    again.click("[data-tab=sources]")
+    again.click("[data-tab=settings]")
     assert again.input_value("#theme") == "dark"
 
 
 def test_every_screen_is_readable_when_dark_is_forced_on_a_light_device(open_page):
     page = open_page({"v": 2, "items": [], "theme": "dark"}, scheme="light")
-    for tab in ("match", "threads", "pattern", "palettes", "compare", "sources"):
+    for tab in ("match", "threads", "pattern", "palettes", "compare", "settings", "sources"):
         page.click(f"[data-tab={tab}]")
         assert _is_dark(page.evaluate("getComputedStyle(document.querySelector('.content')).backgroundColor")), tab
     low = page.evaluate(CONTRAST_JS)
