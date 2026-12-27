@@ -53,6 +53,24 @@ can read everything in it.
 Reading a PDF without an account is open to anyone, limited to 10 files an hour
 from each address.
 
+## Telemetry
+
+The website counts visits, screens opened and PDF imports by day, and keeps the
+number, name and colours of threads people add themselves. No account, cookie or
+address is stored with any of it. It's on unless someone turns it off on the
+Settings tab, or their browser asks not to be tracked. The apps send none.
+
+    docker compose -p stitcharr exec app python -m stitcharr_server.admin telemetry
+
+## Feedback
+
+The website has a Feedback button on every screen. A message is stored with
+whatever contact the person typed and, unless they untick it, the details the
+form showed them: screen, window size, browser, theme, whether signed in, how
+many threads and palettes, and recent errors.
+
+    docker compose -p stitcharr exec app python -m stitcharr_server.admin feedback
+
 ## Back up
 
 Copy both to another machine, for example nightly from cron:

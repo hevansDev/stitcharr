@@ -2,12 +2,16 @@
 # Copyright (c) 2026 Hugh Evans
 """Save-file format. Kept free of any GUI imports so it can be tested on its own."""
 
+import re
 import shutil
 from pathlib import Path
 
 EMPTY = {"v": 2, "sort": "date-new", "items": [], "patterns": [], "cols": 6, "rows": 3, "per": 6, "spare": 0, "nbox": 1, "showde": False, "theme": "system", "addbrand": "", "layout": None,
          "boxes": [{"cols": 6, "rows": 3, "per": 6}]}
 
+
+CUSTOM_KEY = re.compile(r"(dmc|anchor|cosmo|madeira)\|[a-z0-9]{1,12}")
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 def normalise(data) -> dict:
     """Accept the original format (a plain list of "brand|number" strings) or
@@ -36,6 +40,16 @@ def normalise(data) -> dict:
         for q in data.get("patterns", [])
         if isinstance(q, dict) and isinstance(q.get("name"), str) and isinstance(q.get("text"), str)
     ]
+    custom = {}  # the person's own colours for a thread, whether or not the library has its number
+    for c in data.get("custom") or []:
+        if not (isinstance(c, dict) and isinstance(c.get("k"), str) and CUSTOM_KEY.fullmatch(c["k"])):
+            continue
+        colours = c.get("colours") if isinstance(c.get("colours"), list) else []
+        colours = [x.lower() for x in colours if isinstance(x, str) and HEX.fullmatch(x)][:4]
+        name = c.get("name") if isinstance(c.get("name"), str) else ""
+        if colours:
+            custom[c["k"]] = {"k": c["k"], "name": re.sub(r"[<>&\"'`\\]", "", name).strip()[:60], "colours": colours}
+
     def num(name, lo, hi, default):
         v = data.get(name)
         return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else default
@@ -85,7 +99,8 @@ def normalise(data) -> dict:
                 "theme": data.get("theme") if data.get("theme") in ("system", "light", "dark") else "system",
                 "addbrand": data.get("addbrand") if data.get("addbrand") in ("dmc", "anchor", "cosmo", "madeira") else "",
                 "layout": layout}
-    return {"v": 2, "sort": data.get("sort") or "date-new", "items": items, "patterns": patterns, **geometry}
+    return {"v": 2, "sort": data.get("sort") or "date-new", "items": items, "patterns": patterns,
+            **({"custom": list(custom.values())[:500]} if custom else {}), **geometry}
 
 
 def adopt_old_data(data: Path) -> None:
@@ -128,7 +143,8 @@ def merge(base, mine, theirs) -> dict:
                 items[n] = dict(item, l=None)
             taken.add(slot)
     patterns = list(three(by(base["patterns"], "name"), by(mine["patterns"], "name"), by(theirs["patterns"], "name")).values())
-    out = dict(theirs, items=items, patterns=patterns)
+    own = three(*(by(x.get("custom", []), "k") for x in (base, mine, theirs)))
+    out = dict(theirs, items=items, patterns=patterns, custom=list(own.values()))
     for name in ("sort", "showde", "theme", "addbrand", "layout"):
         out[name] = pick(base[name], mine[name], theirs[name])
     # The boxes go together: a shape from one copy and a spare count from another may not fit.

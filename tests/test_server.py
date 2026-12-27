@@ -72,7 +72,7 @@ def make_app(url, data, **extra):
 def empty(url):
     pool = db.connect(url)
     with pool.connection() as c:
-        c.execute("TRUNCATE users, identities, devices, sessions, collections, friendships, skein_requests, invitations RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE users, identities, devices, sessions, collections, friendships, skein_requests, invitations, telemetry_counts, telemetry_shades, feedback RESTART IDENTITY CASCADE")
     return pool
 
 
@@ -346,6 +346,35 @@ def test_privacy_settings_hide_a_person_and_their_stash(world):
     assert ann.get("/api/lookup", params={"threads": "dmc|310"}).json() == {"dmc|310": []}
 
 
+def test_telemetry_keeps_counts_and_colours_but_nobody(world):
+    person, pool, _, _ = world
+    visitor = person()
+    report = {"events": ["visit", "tab:threads", "rm -rf"], "shades": [
+        {"k": "anchor|1219", "name": "Sea <b>", "colours": ["#112233", "nonsense"]}, {"k": "bad", "colours": ["#000000"]}]}
+    assert visitor.post("/api/telemetry", json=report).status_code == 200
+    visitor.post("/api/telemetry", json=report)
+    assert visitor.post("/api/telemetry", content=b"[").status_code == 422
+    with pool.connection() as c:
+        assert {r["event"]: r["n"] for r in c.execute("SELECT * FROM telemetry_counts").fetchall()} == {"visit": 2, "tab:threads": 2}
+        assert c.execute("SELECT * FROM telemetry_shades").fetchall() == [
+            {"thread": "anchor|1219", "name": "Sea b", "colours": "#112233", "n": 2}]
+
+
+def test_feedback_keeps_the_message_and_only_the_listed_details(world, capsys):
+    person, pool, _, _ = world
+    visitor = person()
+    sent = {"message": " It \x1b[31mbroke ", "contact": "", "details": {"screen": "threads", "stash": "secret", "threads": 3}}
+    assert visitor.post("/api/feedback", json=sent).status_code == 200
+    assert visitor.post("/api/feedback", json={"message": "  "}).status_code == 422
+    assert visitor.post("/api/feedback", json={"message": "x" * 2001}).status_code == 422
+    with pool.connection() as c:
+        [row] = c.execute("SELECT * FROM feedback").fetchall()
+    assert row["message"] == "It \x1b[31mbroke" and row["details"] == {"screen": "threads", "threads": "3"}
+    assert admin.safe(row["message"]) == "It ?[31mbroke"
+    codes = [visitor.post("/api/feedback", json={"message": "again"}).status_code for _ in range(10)]
+    assert codes[-1] == 429
+
+
 @pytest.fixture
 def live(server, tmp_path):
     uvicorn = pytest.importorskip("uvicorn")
@@ -504,6 +533,18 @@ def test_in_a_browser(live, browser, tmp_path):
     cat.context.close()
     bob.screenshot(path=str(tmp_path / "friends.png"), full_page=True)
 
+    bob.click("[data-tab=threads]")
+    bob.click("#fbopen")
+    bob.fill("#fbtext", "The box map is lovely")
+    bob.click("#fb summary")
+    assert "screen: threads" in bob.inner_text("#fbdetails")
+    bob.set_viewport_size({"width": 360, "height": 740})
+    bob.screenshot(path=str(tmp_path / "feedback.png"))
+    bob.click("#fbsend")
+    bob.wait_for_selector("#fbmsg >> text=Thank you")
+    bob.click("#fbclose")
+    with pool.connection() as c:
+        assert c.execute("SELECT details->>'screen' AS s FROM feedback").fetchone()["s"] == "threads"
     bob.click("[data-tab=settings]")
     bob.uncheck("#setsuggest")
     bob.set_viewport_size({"width": 360, "height": 740})

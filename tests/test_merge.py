@@ -46,3 +46,12 @@ def test_palettes_merge_by_name():
         return stash(patterns=[{"id": n, "name": n, "text": n, "brand": "dmc"} for n in names])
     out = merge(pats("a", "b"), pats("a", "c"), pats("a", "b", "d"))
     assert [p["name"] for p in out["patterns"]] == ["a", "d", "c"]
+
+
+def test_own_colours_merge_like_anything_else():
+    def state(*custom):
+        return {"items": [], "custom": [{"k": k, "name": "", "colours": [c]} for k, c in custom]}
+
+    base = state(("anchor|1219", "#111111"), ("dmc|x1", "#222222"))
+    out = merge(base, state(("anchor|1219", "#333333"), ("dmc|x1", "#222222")), state(("anchor|1219", "#111111"), ("cosmo|9", "#444444")))
+    assert [(c["k"], c["colours"][0]) for c in out["custom"]] == [("anchor|1219", "#333333"), ("cosmo|9", "#444444")]

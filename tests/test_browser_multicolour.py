@@ -23,7 +23,7 @@ def test_a_striped_thread_can_be_added_and_is_drawn_striped(open_page):
 
 def test_striped_threads_are_never_offered_as_a_match(open_page):
     page = open_page(stash("anchor|1209"))
-    assert page.evaluate("T.filter(t => t.multi).length") == 20
+    assert page.evaluate("T.filter(t => t.multi).length") == 23
     for brand in ("anchor", "mine"):
         page.evaluate("b => { const s = document.getElementById('show'); s.value = b; renderMatch() }", brand)
         assert "ombré" not in page.inner_text("#p-match")

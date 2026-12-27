@@ -402,6 +402,78 @@ function friends() {
   setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}); }, 60000);
 }
 
+// ---------- anonymous telemetry ----------
+// Which screens get used, and the colours people give threads. No account or identifier goes with it.
+const TELE = 'stitcharr.telemetry';
+const declined = () => localStorage.getItem(TELE) === 'off' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+function report(events, shades) {
+  if (declined()) return;
+  api('POST', '/api/telemetry', {events, shades}).catch(() => {});
+}
+let told = new Set(read(TELE + '.sent') || []);
+function reportShades() {
+  if (declined()) return;
+  const fresh = (JSON.parse(window.__collJSON).custom || []).filter(c => !told.has(JSON.stringify(c)));
+  if (!fresh.length) return;
+  fresh.forEach(c => told.add(JSON.stringify(c)));
+  localStorage.setItem(TELE + '.sent', JSON.stringify([...told].slice(-500)));
+  report([], fresh);
+}
+setInterval(reportShades, 5000);
+document.querySelector('.bar-tab').addEventListener('click', e => {
+  const tab = e.target.closest('.tab-item');
+  if (tab) report(['tab:' + tab.dataset.tab], []);
+});
+el('ppdf').addEventListener('click', () => report(['pdf'], []));
+el('p-settings').insertAdjacentHTML('beforeend', `<div class="hd">Telemetry</div>
+ <div class="src"><label class="set-check"><input type="checkbox" id="settele"> Share anonymous usage and my own thread colours</label>
+  <small>Counts of which screens are opened, and the numbers, names and colours you add under “Your own threads”. No account, cookie or address is saved with them.</small></div>`);
+el('settele').checked = !declined();
+el('settele').onchange = e => { localStorage.setItem(TELE, e.target.checked ? 'on' : 'off'); };
+report(['visit'], []);
+
+// ---------- feedback ----------
+// A button on every screen. It sends what the person typed, plus only the details they can see in the form.
+const errors = [];
+addEventListener('error', e => { if (e.message) errors.push(String(e.message).slice(0, 80)); });
+addEventListener('unhandledrejection', e => errors.push(String(e.reason && e.reason.message || e.reason).slice(0, 80)));
+function details() {
+  const state = JSON.parse(window.__collJSON);
+  return {screen: document.querySelector('.tab-item.active').dataset.tab, window: innerWidth + '×' + innerHeight,
+    browser: navigator.userAgent, theme: state.theme, signed_in: user ? 'yes' : 'no',
+    threads: state.items.length, palettes: state.patterns.length, errors: errors.slice(-3).join(' | ') || 'none'};
+}
+document.body.insertAdjacentHTML('beforeend', `<button type="button" id="fbopen">Feedback</button>
+ <dialog id="fb" aria-labelledby="fbtitle"><form id="fbform">
+  <h2 id="fbtitle">Leave feedback</h2>
+  <label for="fbtext">What happened, or what would help?</label><textarea id="fbtext" rows="5" maxlength="2000" required></textarea>
+  <label for="fbcontact">How to reach you (optional)</label><input type="text" id="fbcontact" maxlength="100" autocomplete="off">
+  <label class="set-check"><input type="checkbox" id="fbattach" checked> Attach details about this screen</label>
+  <details><summary>What gets attached</summary><pre id="fbdetails"></pre></details>
+  <p><small>Goes to the person who runs Stitcharr. Your stash, username and email aren’t attached. Please don’t include passwords.</small></p>
+  <p id="fbmsg" role="status"></p>
+  <button class="btn btn-primary btn-block" id="fbsend">Send</button>
+  <button type="button" class="btn btn-outlined btn-block" id="fbclose">Close</button>
+ </form></dialog>`);
+let attached = {};
+el('fbopen').onclick = () => {
+  attached = details();
+  el('fbdetails').textContent = Object.entries(attached).map(([k, v]) => k.replace('_', ' ') + ': ' + v).join('\n');
+  el('fbmsg').textContent = ''; el('fbsend').disabled = false;
+  el('fb').showModal();
+};
+el('fbclose').onclick = () => el('fb').close();
+el('fbform').onsubmit = async e => {
+  e.preventDefault();
+  if (!el('fbtext').value.trim()) return;
+  el('fbsend').disabled = true;
+  try {
+    await api('POST', '/api/feedback', {message: el('fbtext').value, contact: el('fbcontact').value,
+      details: el('fbattach').checked ? attached : {}});
+    el('fbtext').value = ''; el('fbmsg').textContent = 'Thank you. Your feedback was sent.';
+  } catch (x) { el('fbmsg').textContent = x.message; el('fbsend').disabled = false; }  // what was typed stays
+};
+
 (async () => {
   try {
     if (user) { friends(); await bringGuest(); due = 0; }

@@ -60,3 +60,25 @@ CREATE TABLE IF NOT EXISTS invitations (
 -- What a person lets others see. Both start on.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS suggestable boolean NOT NULL DEFAULT true;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS share_stash boolean NOT NULL DEFAULT true;
+-- Anonymous telemetry: daily counts, and colours people gave threads. Nothing says who.
+CREATE TABLE IF NOT EXISTS telemetry_counts (
+    day   date NOT NULL,
+    event text NOT NULL,
+    n     bigint NOT NULL,
+    PRIMARY KEY (day, event)
+);
+CREATE TABLE IF NOT EXISTS telemetry_shades (
+    thread  text NOT NULL,
+    name    text NOT NULL,
+    colours text NOT NULL,
+    n       bigint NOT NULL,
+    PRIMARY KEY (thread, name, colours)
+);
+-- What people send with "Feedback". Only what the form showed them.
+CREATE TABLE IF NOT EXISTS feedback (
+    id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created timestamptz NOT NULL DEFAULT now(),
+    message text NOT NULL,
+    contact text NOT NULL,
+    details jsonb NOT NULL
+);

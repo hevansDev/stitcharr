@@ -34,6 +34,11 @@ THREAD = re.compile(r"(dmc|anchor|cosmo|madeira)\|[A-Za-z0-9 ]{1,12}")
 MAX_STATE, MAX_PDF, MAX_PROGRESS, MAX_PATTERNS = 1_000_000, 30_000_000, 2_000_000, 50
 COOKIE = "stitcharr"
 MAX_PICTURE = 100_000
+EVENTS = {"visit", "signin", "pdf"} | {"tab:" + t for t in (
+    "match", "threads", "pattern", "palettes", "compare", "friends", "settings", "sources")}
+MAX_SHADES = 5000  # how many different own-colour entries are kept, so nobody can fill the disk
+MAX_FEEDBACK = 2000  # messages kept, so nobody can fill the disk
+DETAILS = ("screen", "window", "browser", "theme", "signed_in", "threads", "palettes", "errors")
 ACTIVE_DAYS = 30  # who is suggested as a friend
 # Where signing in may go on to: approving an app's code, or an invitation.
 THEN = re.compile(r"[A-Z0-9]{8}|[A-Za-z0-9_-]{43}")
@@ -562,6 +567,56 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             if not done:
                 c.execute("INSERT INTO friendships VALUES (%(a)s, %(b)s, true)", pair)
             c.execute("DELETE FROM invitations WHERE token_hash = %s", (auth.digest(token),))
+        return {}
+
+    # ---------- telemetry ----------
+    reports = auth.Throttle(300, 3600)
+
+    @app.post("/api/telemetry")
+    async def telemetry(request: Request):
+        """Counts and own colours, from anyone. No account, cookie or address is stored with them."""
+        raw = await body_up_to(request, 20_000)
+        if not reports.allow(caller(request)):
+            fail(429, "Too many reports.")
+        try:
+            body = json.loads(raw)
+            events = [e for e in body.get("events", [])[:50] if e in EVENTS]
+            shades = normalise({"custom": body.get("shades", [])[:50]}).get("custom", [])
+        except (ValueError, TypeError, AttributeError, KeyError):
+            fail(422, "That report can't be read.")
+        with pool.connection() as c:
+            for event in events:
+                c.execute("INSERT INTO telemetry_counts VALUES (current_date, %s, 1) "
+                          "ON CONFLICT (day, event) DO UPDATE SET n = telemetry_counts.n + 1", (event,))
+            for shade in shades:
+                row = (shade["k"], shade["name"], " ".join(shade["colours"]))
+                if not c.execute("UPDATE telemetry_shades SET n = n + 1 WHERE thread = %s AND name = %s "
+                                 "AND colours = %s RETURNING 1", row).fetchone():
+                    if c.execute("SELECT count(*) AS n FROM telemetry_shades").fetchone()["n"] < MAX_SHADES:
+                        c.execute("INSERT INTO telemetry_shades VALUES (%s, %s, %s, 1) ON CONFLICT DO NOTHING", row)
+        return {}
+
+    feedback_limit = auth.Throttle(10, 3600)
+
+    @app.post("/api/feedback")
+    async def feedback(request: Request):
+        raw = await body_up_to(request, 20_000)
+        if not feedback_limit.allow(caller(request)):
+            fail(429, "That's a lot of messages. Try again later.")
+        try:
+            body = json.loads(raw)
+            message, contact = body["message"].strip(), body.get("contact", "").strip()
+            sent = body.get("details") or {}
+            details = {k: str(sent[k])[:300] for k in DETAILS if k in sent}
+        except (ValueError, TypeError, AttributeError, KeyError):
+            fail(422, "That message can't be read.")
+        if not message or len(message) > 2000 or len(contact) > 100 or "\x00" in message + contact + "".join(details.values()):
+            fail(422, "Write a message of up to 2000 characters.")
+        with pool.connection() as c:
+            if c.execute("SELECT count(*) AS n FROM feedback").fetchone()["n"] >= MAX_FEEDBACK:
+                fail(503, "The feedback box is full. Please use GitHub instead.")
+            c.execute("INSERT INTO feedback (message, contact, details) VALUES (%s, %s, %s)",
+                      (message, contact, Jsonb(details)))
         return {}
 
     # ---------- friends ----------
