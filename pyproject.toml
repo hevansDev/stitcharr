@@ -17,7 +17,7 @@ formal_name = "Stitcharr"
 description = "Compare DMC and Anchor embroidery floss colours"
 sources = ["src/floss_matcher"]
 test_sources = []
-requires = ["toga", "pypdf>=5"]
+requires = ["toga", "pypdf>=5", "certifi"]
 
 [tool.briefcase.app.floss-matcher.macOS]
 requires = ["toga-cocoa", "std-nslog", "pypdfium2==5.0.0"]

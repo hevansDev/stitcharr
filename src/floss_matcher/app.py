@@ -10,11 +10,12 @@ from pathlib import Path
 import toga
 from toga.style import Pack
 
-from floss_matcher import android_picker, library
+from floss_matcher import android_picker, library, sync
 from floss_matcher.links import opens_in_browser
-from floss_matcher.page import build_page
+from floss_matcher.page import _js_json, build_page
 from floss_matcher.pdf_import import PdfImportError
 from floss_matcher.store import EMPTY, adopt_old_data, normalise
+from floss_matcher.sync import SyncError
 
 
 class Stitcharr(toga.App):
@@ -68,11 +69,16 @@ class Stitcharr(toga.App):
         self.main_window = toga.MainWindow(title=self.formal_name, size=(1180, 800))
         self.main_window.content = self.view
         self.main_window.show()
+        self.account = sync.Account(Path(self.paths.data))
+        self.sync_due = 0.0  # in loop time: 0 means straight away
+        self.syncing = self.signing_in = False
+        self.sync_note = ""
         self.loop.create_task(self.persist_loop())
 
     async def persist_loop(self):
         """The page keeps window.__collJSON up to date; write it out when it changes."""
         progress = {}  # pattern id -> what is on disk
+        shown = False  # whether the page has been told who is signed in
         while True:
             await asyncio.sleep(0.25)
             try:
@@ -81,6 +87,17 @@ class Stitcharr(toga.App):
                 if state is not None and state != self.saved:
                     self.save_collection(state)
                     self.saved = state
+                    self.sync_due = min(self.sync_due, self.loop.time() + 3)
+                if raw and not shown:
+                    await self.show_account()
+                    shown = True
+                command = await self.view.evaluate_javascript("window.__accountCmd||''")
+                if command:
+                    await self.view.evaluate_javascript("window.__accountCmd=''")
+                    await self.account_command(json.loads(command))
+                if self.account.username and not self.syncing and self.loop.time() >= self.sync_due:
+                    self.syncing = True
+                    self.loop.create_task(self.sync_now())
                 if await self.view.evaluate_javascript("window.__csvReq||0"):
                     await self.view.evaluate_javascript("window.__csvReq=0")
                     await self.export_csv()
@@ -99,6 +116,65 @@ class Stitcharr(toga.App):
             except Exception as exc:  # keep the loop alive through page reloads
                 print(f"collection save skipped: {exc}")
 
+
+    async def show_account(self, **extra):
+        info = {"username": self.account.username, "status": self.sync_note, **extra}
+        await self.call_page("__account", info)
+
+    async def account_command(self, command):
+        op = command.get("op")
+        if op == "sync":
+            self.sync_due = 0
+        elif op == "signout":
+            await asyncio.to_thread(self.account.sign_out)  # the stash stays on this device
+            self.sync_note = "Signed out. Your stash is still here."
+            await self.show_account()
+        elif op == "cancel":
+            self.signing_in = False
+            await self.show_account()
+        elif op == "signin" and not self.signing_in:
+            self.signing_in = True
+            self.loop.create_task(self.sign_in())
+
+    async def sign_in(self):
+        try:
+            link = await asyncio.to_thread(self.account.start_link)
+            await self.show_account(code=link["code"])
+            webbrowser.open(link["url"])
+            for _ in range(200):  # ten minutes
+                await asyncio.sleep(3)
+                if not self.signing_in:
+                    return
+                if await asyncio.to_thread(self.account.finish_link, link["secret"]):
+                    self.sync_note, self.sync_due = "Syncing…", 0
+                    break
+            else:
+                self.sync_note = "Sign-in timed out."
+        except SyncError as exc:
+            self.sync_note = str(exc)
+        self.signing_in = False
+        await self.show_account()
+
+    async def sync_now(self):
+        try:
+            sent = await self.view.evaluate_javascript("window.__collJSON")
+            mine = normalise(json.loads(sent))
+            answer = await asyncio.to_thread(self.account.sync, mine)
+            base, delay = answer["state"], 60
+            if answer["changed"]:
+                applied = await self.view.evaluate_javascript(
+                    f"window.__applyState({_js_json(answer['state'])},{_js_json(sent)})")
+                if str(applied).lower() not in ("true", "1"):
+                    base, delay = mine, 2  # something changed while we were away: merge again
+            self.account.remember(base)
+            self.sync_note = f"Synced at {datetime.now():%H:%M}."
+        except SyncError as exc:
+            self.sync_note, delay = str(exc), 60
+        except Exception as exc:
+            self.sync_note, delay = f"Couldn't sync: {exc}", 60
+        self.sync_due = self.loop.time() + delay
+        self.syncing = False
+        await self.show_account()
 
     async def export_csv(self):
         text = await self.view.evaluate_javascript("window.__csv||''")

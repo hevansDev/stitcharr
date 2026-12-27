@@ -1,13 +1,18 @@
 body.login{font:16px -apple-system,system-ui,sans-serif;margin:0;background:#efeff4;color:#111}
 .login main{max-width:340px;margin:0 auto;padding:48px 20px}
-.login label{display:block;margin:0 0 12px}
-.login input{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px;margin-top:4px;border:1px solid #c8c7cc;border-radius:0}
-.login button{width:100%;font:inherit;padding:12px;border:1px solid #0a58ca;background:#0a58ca;color:#fff;border-radius:0;cursor:pointer}
-.login button.link{background:none;border:0;color:#0a58ca;text-decoration:underline;margin-top:8px}
-#err{color:#b3261e;min-height:1.2em}
-@media (prefers-color-scheme:dark){body.login{background:#1c1c1e;color:#f2f2f7}.login input{background:#2c2c2e;color:#f2f2f7;border-color:#48484a}.login button.link{color:#6ea8ff}#err{color:#ff7b72}}
+.login button,.login a.button{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font:inherit;padding:12px;margin:0 0 8px;border:1px solid #0a58ca;background:#0a58ca;color:#fff;border-radius:0;cursor:pointer}
+.login .code{font:bold 28px ui-monospace,monospace;letter-spacing:3px;text-align:center}
+@media (prefers-color-scheme:dark){body.login{background:#1c1c1e;color:#f2f2f7}}
 /* additions inside the app's own page */
 .fr-badge{background:#b3261e;color:#fff;font-size:11px;padding:0 5px;margin-left:4px}
 #webmsg{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#b3261e;color:#fff;padding:10px 15px;font-size:14px}
 #p-friends .row .mini{flex:none}
 #p-friends .row{flex-wrap:wrap}
+.face{position:relative;flex:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:#c8c7cc;color:#111;font-weight:700;overflow:hidden}
+.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fr-who{flex:1;display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.fr-fam{padding:10px 15px 4px;font-size:13px;font-weight:600}
+.fr-shades{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;padding:0 15px 6px}
+.fr-shade{display:flex;flex-direction:column;gap:3px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.fr-shade span{display:block;height:48px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
+.fr-shade small{font-size:11px;line-height:1.3}

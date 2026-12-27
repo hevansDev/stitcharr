@@ -2,38 +2,38 @@
 # Copyright (c) 2026 Hugh Evans
 """Run on the server by its owner:
 
-    python -m stitcharr_server.admin invite            a code that creates one account
-    python -m stitcharr_server.admin reset USERNAME    a new temporary password
+    python -m stitcharr_server.admin users
+    python -m stitcharr_server.admin adopt OLD NEW   let NEW's sign-in open OLD's account,
+                                                     and drop NEW (which must be empty)
 """
 import os
 import sys
 
-from stitcharr_server import auth, db
+from stitcharr_server import db
 
 
-def invite(pool) -> str:
-    code = auth.new_token()[:16]
+def adopt(pool, old: str, new: str) -> None:
     with pool.connection() as c:
-        c.execute("INSERT INTO invites (code_hash) VALUES (%s)", (auth.digest(code),))
-    return code
-
-
-def reset(pool, username: str) -> str:
-    password = auth.new_token()[:16]
-    with pool.connection() as c:
-        row = c.execute("UPDATE users SET password_hash = %s WHERE username = %s RETURNING id",
-                        (auth.hash_password(password), username.lower())).fetchone()
-        if not row:
-            raise SystemExit("No such user.")
-        c.execute("DELETE FROM sessions WHERE user_id = %s", (row["id"],))
-    return password
+        ids = {r["username"]: r["id"] for r in c.execute("SELECT id, username FROM users WHERE username = ANY(%s)",
+                                                         ([old, new],)).fetchall()}
+        if old == new or len(ids) != 2:
+            raise SystemExit("Give two different usernames that exist.")
+        row = c.execute("SELECT jsonb_array_length(state->'items') AS n FROM collections WHERE user_id = %s",
+                        (ids[new],)).fetchone()
+        if row and row["n"]:
+            raise SystemExit(f"{new} already has threads, so it won't be dropped.")
+        c.execute("UPDATE identities SET user_id = %s WHERE user_id = %s", (ids[old], ids[new]))
+        c.execute("DELETE FROM users WHERE id = %s", (ids[new],))
 
 
 def main(argv):
-    if argv[:1] == ["invite"]:
-        print(invite(db.connect(os.environ["DATABASE_URL"])))
-    elif argv[:1] == ["reset"] and len(argv) == 2:
-        print(reset(db.connect(os.environ["DATABASE_URL"]), argv[1]))
+    if argv[:1] == ["users"]:
+        with db.connect(os.environ["DATABASE_URL"]).connection() as c:
+            for row in c.execute("SELECT username, created FROM users ORDER BY id").fetchall():
+                print(f"{row['username']}  joined {row['created']:%Y-%m-%d}")
+    elif argv[:1] == ["adopt"] and len(argv) == 3:
+        adopt(db.connect(os.environ["DATABASE_URL"]), argv[1], argv[2])
+        print(f"Signing in as {argv[2]} now opens {argv[1]}.")
     else:
         raise SystemExit(__doc__)
 

@@ -1,11 +1,15 @@
-# cp .env.example .env, set POSTGRES_PASSWORD, then: docker compose up -d --build
-name: stitcharr
+# cp .env.example .env, fill it in, then: docker compose -p stitcharr up -d --build
 services:
   app:
     build: {context: .., dockerfile: server/Dockerfile}
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://stitcharr:${POSTGRES_PASSWORD}@db:5432/stitcharr
+      PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:8087}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
     volumes: ["files:/data"]
     ports: ["127.0.0.1:8087:8000"]  # this machine only; the tunnel provides the outside address and HTTPS
     depends_on: {db: {condition: service_healthy}}

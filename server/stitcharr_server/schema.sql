@@ -1,14 +1,25 @@
 CREATE TABLE IF NOT EXISTS users (
-    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    username      text NOT NULL UNIQUE,
-    password_hash text NOT NULL,
-    created       timestamptz NOT NULL DEFAULT now()
+    id       bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username text NOT NULL UNIQUE,
+    created  timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE IF NOT EXISTS invites (
-    code_hash text PRIMARY KEY,
-    created   timestamptz NOT NULL DEFAULT now(),
-    used_at   timestamptz
+-- Who a person is at Google or GitHub. No password or email address is kept.
+CREATE TABLE IF NOT EXISTS identities (
+    provider text NOT NULL,
+    subject  text NOT NULL,
+    user_id  bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    PRIMARY KEY (provider, subject)
 );
+-- An app waiting for its owner to approve it in a browser.
+CREATE TABLE IF NOT EXISTS devices (
+    secret_hash text PRIMARY KEY,
+    code        text NOT NULL UNIQUE,
+    user_id     bigint REFERENCES users ON DELETE CASCADE,
+    expires     timestamptz NOT NULL
+);
+-- Left over from password sign-up.
+ALTER TABLE users DROP COLUMN IF EXISTS password_hash;
+DROP TABLE IF EXISTS invites;
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash text PRIMARY KEY,
     user_id    bigint NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -37,4 +48,12 @@ CREATE TABLE IF NOT EXISTS skein_requests (
     note    text NOT NULL DEFAULT '',
     status  text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'declined', 'cancelled')),
     created timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS seen timestamptz NOT NULL DEFAULT now();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS picture bytea;
+-- A link that makes whoever accepts it a friend of the person who made it. Used once.
+CREATE TABLE IF NOT EXISTS invitations (
+    token_hash text PRIMARY KEY,
+    from_id    bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    expires    timestamptz NOT NULL
 );

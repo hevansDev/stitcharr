@@ -1,6 +1,7 @@
 """The hosted version against a real, throwaway Postgres. Skipped without one."""
 import glob
 import json
+from urllib.parse import parse_qs, urlparse
 import shutil
 import socket
 import subprocess
@@ -19,8 +20,11 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "server"))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from floss_matcher import sync  # noqa: E402
 from stitcharr_server import admin, auth, db  # noqa: E402
 from stitcharr_server.app import create_app  # noqa: E402
+
+from test_library import GRID, KEY, chart_pdf  # noqa: E402
 
 
 def free_port():
@@ -49,21 +53,46 @@ def server():
         shutil.rmtree(folder, ignore_errors=True)
 
 
+FAKE = {"github": {"name": "GitHub", "scope": "", "authorize": "https://fake.example/authorize", "token": "", "profile": "",
+                   "subject": "id", "suggest": "login", "client_id": "id", "client_secret": "secret"}}
+
+
+def who(provider, code, redirect, verifier):
+    """Stands in for the provider: the code it "issued" is just the person's name."""
+    return f"id-{code}", code
+
+
+def make_app(url, data, **extra):
+    return create_app(url, data, secure_cookie=False, providers=FAKE, identify=who, **extra)
+
+
+def empty(url):
+    pool = db.connect(url)
+    with pool.connection() as c:
+        c.execute("TRUNCATE users, identities, devices, sessions, collections, friendships, skein_requests, invitations RESTART IDENTITY CASCADE")
+    return pool
+
+
+def sign_in(client, name, then=""):
+    start = client.get("/auth/github", params={"then": then}, follow_redirects=False)
+    state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
+    return client.get("/auth/github/callback", params={"code": name, "state": state}, follow_redirects=False)
+
+
 @pytest.fixture
 def world(server, tmp_path):
     url, _ = server
-    pool = db.connect(url)
-    with pool.connection() as c:
-        c.execute("TRUNCATE users, invites, sessions, collections, friendships, skein_requests RESTART IDENTITY CASCADE")
-    app = create_app(url, tmp_path / "data", secure_cookie=False)
+    pool = empty(url)
+    app = make_app(url, tmp_path / "data")
     clients = []
 
-    def person(name, password="a long password"):
+    def person(name=None):
         client = TestClient(app, headers={"X-Stitcharr": "1"})
         client.__enter__()
         clients.append(client)
-        r = client.post("/api/register", json={"username": name, "password": password, "invite": admin.invite(pool)})
-        assert r.status_code == 200, r.text
+        if name:
+            assert sign_in(client, name).status_code == 303
+            assert client.get("/api/me").json()["username"] == name
         return client
 
     yield person, pool, app, tmp_path / "data"
@@ -76,8 +105,8 @@ def stash(*threads):
     return {"v": 2, "items": [{"k": k, "q": q, "l": {"b": 1, "s": n + 1}} for n, (k, q) in enumerate(threads)]}
 
 
-def save(client, state, rev=0):
-    return client.put("/api/collection", json={"rev": rev, "state": state})
+def save(client, state, base=None):
+    return client.post("/api/sync", json={"base": base, "state": state})
 
 
 def befriend(a, a_name, b, b_name):
@@ -85,65 +114,122 @@ def befriend(a, a_name, b, b_name):
     assert b.post(f"/api/friends/{a_name}/accept").status_code == 200
 
 
-def test_signing_up_needs_an_unused_invite(world):
-    person, pool, app, _ = world
-    person("ann")
-    with TestClient(app, headers={"X-Stitcharr": "1"}) as c:
-        code = admin.invite(pool)
-        form = {"username": "ann", "password": "a long password", "invite": code}
-        assert c.post("/api/register", json=form).status_code == 409
-        assert c.post("/api/register", json=dict(form, username="bo!")).status_code == 422
-        assert c.post("/api/register", json=dict(form, username="bob", password="short")).status_code == 422
-        assert c.post("/api/register", json=dict(form, username="bob")).status_code == 200, "a refused name keeps the code"
-        assert c.post("/api/register", json=dict(form, username="cat")).status_code == 403, "used up"
-    with pool.connection() as c:
-        row = c.execute("SELECT password_hash FROM users WHERE username = 'ann'").fetchone()
-        tokens = [r["token_hash"] for r in c.execute("SELECT token_hash FROM sessions").fetchall()]
-    assert "password" not in row["password_hash"] and auth.check_password("a long password", row["password_hash"])
-    assert all(len(t) == 64 for t in tokens)
-
-
-def test_signing_in_and_out(world):
-    person, pool, app, _ = world
+def test_signing_in_makes_an_account_once(world):
+    person, pool, _, _ = world
     ann = person("ann")
+    again = person("ann")
+    with pool.connection() as c:
+        assert [r["username"] for r in c.execute("SELECT username FROM users").fetchall()] == ["ann"]
+        assert all(len(r["token_hash"]) == 64 for r in c.execute("SELECT token_hash FROM sessions").fetchall())
     old = ann.cookies["stitcharr"]
     assert ann.post("/api/logout").status_code == 200
-    with TestClient(app, headers={"X-Stitcharr": "1"}, cookies={"stitcharr": old}) as c:
-        assert c.get("/api/collection").status_code == 401, "a signed-out token is dead"
-        assert c.post("/api/login", json={"username": "ann", "password": "wrong password"}).status_code == 403
-        assert c.post("/api/login", json={"username": "Ann", "password": "a long password"}).status_code == 200
-        password = admin.reset(pool, "ann")
-        assert c.get("/api/collection").status_code == 401, "a reset signs everyone out"
-        assert c.post("/api/login", json={"username": "ann", "password": password}).status_code == 200
+    ann.cookies.set("stitcharr", old)
+    assert ann.post("/api/sync", json={"state": {}}).status_code == 401, "a signed-out token is dead"
+    assert again.get("/api/me").json()["username"] == "ann", "other devices stay signed in"
 
 
-def test_guessing_is_slowed(world):
-    person, _, app, _ = world
-    person("ann")
-    with TestClient(app, headers={"X-Stitcharr": "1"}) as c:
-        codes = [c.post("/api/login", json={"username": "ann", "password": "nope"}).status_code for _ in range(12)]
-    assert codes[:10] == [403] * 10 and codes[-1] == 429
+def test_the_answer_must_come_back_to_the_browser_that_asked(world):
+    person = world[0]
+    visitor = person()
+    visitor.get("/auth/github", follow_redirects=False)
+    forged = visitor.get("/auth/github/callback", params={"code": "eve", "state": "made-up"}, follow_redirects=False)
+    assert forged.headers["location"] == "/?signin=failed"
+    assert visitor.get("/api/me").json()["username"] is None
+    assert visitor.get("/auth/google").status_code == 404, "not configured, not offered"
 
 
-def test_changes_need_the_header_and_reading_needs_a_session(world):
-    _, _, app, _ = world
-    with TestClient(app) as c:
-        assert c.post("/api/login", json={"username": "a", "password": "b"}).status_code == 403
-        for url in ("/api/collection", "/api/friends", "/api/requests", "/api/patterns", "/api/lookup?threads=dmc|310"):
-            assert c.get(url).status_code == 401, url
-        page = c.get("/")
-        assert "Sign in" in page.text and page.headers["x-frame-options"] == "DENY"
+def test_usernames_are_cleaned_and_can_be_changed(world):
+    person = world[0]
+    first, second = person("ann"), person()
+    sign_in(second, "A.n-n")
+    assert second.get("/api/me").json()["username"].startswith("ann") and second.get("/api/me").json()["username"] != "ann"
+    assert second.post("/api/me/name", json={"username": "ann"}).status_code == 409
+    assert second.post("/api/me/name", json={"username": "no spaces"}).status_code == 422
+    assert second.post("/api/me/name", json={"username": "Bea"}).json() == {"username": "bea"}
+    assert first.get("/api/me").json()["username"] == "ann"
 
 
-def test_a_stale_save_is_refused(world):
+def test_only_what_the_provider_needs_is_asked_for():
+    httpx = pytest.importorskip("httpx")
+    provider = dict(auth.PROVIDERS["google"], client_id="cid", client_secret="shh")
+    url = auth.authorize_url(provider, "https://s.example/auth/google/callback", "st", "verifier")
+    query = parse_qs(urlparse(url).query)
+    assert query["scope"] == ["openid profile"] and query["code_challenge_method"] == ["S256"] and "shh" not in url
+
+    def answer(request):
+        if request.method == "POST":
+            assert b"code_verifier=verifier" in request.content
+            return httpx.Response(200, json={"access_token": "tok"})
+        assert request.headers["authorization"] == "Bearer tok"
+        return httpx.Response(200, json={"sub": 42, "given_name": "Ann"})
+
+    assert auth.identify(provider, "c", "r", "verifier", httpx.MockTransport(answer)) == ("42", "Ann")
+    assert auth.configured({"GITHUB_CLIENT_ID": "x"}) == {}
+
+
+def test_plain_http_is_sent_to_https(server, tmp_path):
+    url, _ = server
+    with TestClient(create_app(url, tmp_path, secure_cookie=True, providers={})) as c:
+        r = c.get("/", headers={"x-forwarded-proto": "http", "host": "s.example"}, follow_redirects=False)
+        assert (r.status_code, r.headers["location"]) == (308, "https://s.example/")
+        assert "max-age" in c.get("/").headers["strict-transport-security"]
+
+
+def test_no_account_is_needed_to_use_it(world):
+    person, _, _, data = world
+    guest = person()
+    page = guest.get("/")
+    assert page.status_code == 200 and 'data-tab="threads"' in page.text and '"username": null' in page.text
+    for url in ("/api/friends", "/api/requests", "/api/patterns", "/api/lookup?threads=dmc|310"):
+        assert guest.get(url).status_code == 401, url
+    assert guest.post("/api/parse", content=b"hello").status_code == 422
+    codes = [guest.post("/api/parse", content=b"%PDF-1.4 broken").status_code for _ in range(10)]
+    assert codes[-1] == 429, "guests can't keep the server busy"
+    assert not data.exists(), "nothing of a guest's is kept"
+
+
+def test_changes_need_the_header(world):
+    with TestClient(world[2]) as c:
+        assert c.post("/api/device").status_code == 403
+
+
+def test_two_devices_are_merged(world):
     ann = world[0]("ann")
-    assert save(ann, stash(("dmc|310", 2))).json() == {"rev": 1}
-    assert save(ann, stash(("dmc|321", 1)), 1).json() == {"rev": 2}
-    assert save(ann, stash(("dmc|666", 1)), 1).status_code == 409
-    assert save(ann, stash(("dmc|666", 1))).status_code == 409
-    assert ann.get("/api/collection").json()["state"]["items"][0]["k"] == "dmc|321"
-    assert ann.put("/api/collection", content=b"nonsense").status_code == 422
-    assert ann.put("/api/collection", content=b"x" * 1_100_000).status_code == 413
+    first = save(ann, stash(("dmc|310", 2))).json()
+    assert first["rev"] == 1 and not first["changed"]
+    phone = save(ann, stash(("dmc|666", 1))).json()
+    assert phone["changed"] and [i["k"] for i in phone["state"]["items"]] == ["dmc|310", "dmc|666"]
+    removed = save(ann, stash(), first["state"]).json()
+    assert [i["k"] for i in removed["state"]["items"]] == ["dmc|666"]
+    assert ann.post("/api/sync", content=b"nonsense").status_code == 422
+    assert ann.post("/api/sync", content=b"x" * 2_100_000).status_code == 413
+
+
+def test_an_app_signs_in_through_the_browser(world):
+    person, pool, _, _ = world
+    app_side, browser = person(), person()
+    link = app_side.post("/api/device").json()
+    assert app_side.post("/api/device/poll", json={"secret": link["secret"]}).json() == {"token": None}
+    assert "Continue with GitHub" in browser.get(f"/link/{link['code']}").text
+    assert browser.post(f"/api/device/{link['code']}/approve").status_code == 401
+    assert sign_in(browser, "ann", then=link["code"]).headers["location"] == f"/link/{link['code']}"
+    assert link["code"] in browser.get(f"/link/{link['code']}").text
+    assert app_side.post("/api/device/poll", json={"secret": link["secret"]}).json()["token"] is None, "not until approved"
+    assert browser.post(f"/api/device/{link['code']}/approve").status_code == 200
+    got = app_side.post("/api/device/poll", json={"secret": link["secret"]}).json()
+    assert got["username"] == "ann" and got["token"]
+    assert app_side.post("/api/device/poll", json={"secret": link["secret"]}).status_code == 410, "once only"
+
+
+def test_an_old_account_can_be_taken_over(world):
+    person, pool, _, _ = world
+    with pool.connection() as c:
+        c.execute("INSERT INTO users (username) VALUES ('hugh')")
+        c.execute("INSERT INTO collections SELECT id, 1, '{\"items\": [{\"k\": \"dmc|310\", \"q\": 1}]}' FROM users")
+    visitor = person("newbie")
+    admin.adopt(pool, "hugh", "newbie")
+    sign_in(visitor, "newbie")
+    assert visitor.get("/api/me").json()["username"] == "hugh"
 
 
 def test_friends_see_threads_and_counts_only(world):
@@ -199,75 +285,208 @@ def test_patterns_belong_to_one_person(world):
         assert request.status_code == 404
     assert ann.get("/api/patterns/..").status_code in (401, 404)
     assert ann.put("/api/patterns/123/progress", json={"done": {}}).status_code == 200
-    assert ann.post("/api/me/delete", json={"password": "wrong"}).status_code == 403
-    assert ann.post("/api/me/delete", json={"password": "a long password"}).status_code == 200
+    assert ann.post("/api/me/delete", json={"username": "bob"}).status_code == 403
+    assert ann.post("/api/me/delete", json={"username": "ann"}).status_code == 200
     assert not (data / "1").exists()
-    assert ann.get("/api/collection").status_code == 401
+    assert ann.get("/api/patterns").status_code == 401
 
 
-def test_in_a_browser(server, browser, tmp_path):
+def test_pictures_are_checked_and_shown_to_signed_in_people_only(world):
+    person = world[0]
+    ann, bob, visitor = person("ann"), person("bob"), person()
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 40
+    assert ann.put("/api/me/picture", content=b"<svg onload=alert(1)>").status_code == 422
+    assert ann.put("/api/me/picture", content=png + b"0" * 100_000).status_code == 413
+    assert ann.put("/api/me/picture", content=png).status_code == 200
+    seen = bob.get("/api/users/ann/picture")
+    assert seen.content == png and seen.headers["content-type"] == "image/png"
+    assert visitor.get("/api/users/ann/picture").status_code == 401
+    assert ann.delete("/api/me/picture").status_code == 200
+    assert bob.get("/api/users/ann/picture").status_code == 404
+
+
+def test_recently_active_strangers_are_suggested(world):
+    person, pool, _, _ = world
+    ann, _, _ = person("ann"), person("bob"), person("cat")
+    person("idle")
+    with pool.connection() as c:
+        c.execute("UPDATE users SET seen = now() - interval '40 days' WHERE username = 'idle'")
+    assert sorted(ann.get("/api/suggested").json()) == ["bob", "cat"]
+    ann.post("/api/friends", json={"username": "bob"})
+    assert ann.get("/api/suggested").json() == ["cat"]
+
+
+def test_an_invitation_makes_one_friend(world):
+    person = world[0]
+    ann, visitor, eve = person("ann"), person(), person("eve")
+    token = ann.post("/api/invites").json()["url"].rsplit("/", 1)[1]
+    assert "has invited you" in visitor.get(f"/invite/{token}").text
+    assert "your own invitation" in ann.get(f"/invite/{token}").text
+    assert ann.post(f"/api/invites/{token}/accept").status_code == 410
+    assert sign_in(visitor, "bob", then=token).headers["location"] == f"/invite/{token}"
+    assert visitor.post(f"/api/invites/{token}/accept").status_code == 200
+    assert ann.get("/api/friends").json()["friends"] == ["bob"]
+    assert eve.post(f"/api/invites/{token}/accept").status_code == 410, "used up"
+    assert "has been used" in eve.get(f"/invite/{token}").text
+
+
+@pytest.fixture
+def live(server, tmp_path):
     uvicorn = pytest.importorskip("uvicorn")
     url, _ = server
-    pool = db.connect(url)
-    with pool.connection() as c:
-        c.execute("TRUNCATE users, invites, sessions, collections, friendships, skein_requests RESTART IDENTITY CASCADE")
+    pool = empty(url)
     port = free_port()
-    web = uvicorn.Server(uvicorn.Config(create_app(url, tmp_path, secure_cookie=False), port=port, log_level="error"))
+    address = f"http://127.0.0.1:{port}"
+    web = uvicorn.Server(uvicorn.Config(make_app(url, tmp_path / "data", public_url=address), port=port, log_level="error"))
     thread = threading.Thread(target=web.run, daemon=True)
     thread.start()
     while not web.started:
         time.sleep(0.05)
     try:
-        errors, pages = [], {}
-        for name in ("ann", "bob"):
-            page = browser.new_context().new_page()
-            page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("dialog", lambda d: d.accept("please" if d.type == "prompt" else None))
-            page.goto(f"http://127.0.0.1:{port}/")
-            page.click("#swap")
-            page.fill("[name=username]", name)
-            page.fill("[name=password]", "a long password")
-            page.fill("[name=invite]", admin.invite(pool))
-            page.click("#go")
-            page.wait_for_selector("[data-tab=friends]")
-            pages[name] = page
-        ann, bob = pages["ann"], pages["bob"]
-        bob.click("[data-tab=threads]")
-        bob.fill("#tin", "dmc 310 x2")
-        bob.press("#tin", "Enter")
-        bob.wait_for_timeout(800)
-        bob.reload()
-        bob.click("[data-tab=threads]")
-        assert "310" in bob.inner_text("#tres"), "the stash is still there after a reload"
-        ann.click("[data-tab=friends]")
-        ann.fill("#frname", "bob")
-        ann.press("#frname", "Enter")
-        ann.wait_for_selector("text=Waiting for: bob")
-        bob.click("[data-tab=friends]")
-        bob.click("[data-act=befriend]")
-        bob.wait_for_selector("[data-act=stash]")
-        ann.fill("#frq", "dmc 310")
-        ann.press("#frq", "Enter")
-        ann.click("#frfound [data-act=ask]")
-        ann.wait_for_selector("#frfound >> text=Asked")
-        bob.click("[data-tab=match]")
-        bob.click("[data-tab=friends]")
-        bob.click("[data-act=accept]")
-        ann.click("[data-tab=match]")
-        ann.click("[data-tab=friends]")
-        ann.wait_for_selector("text=accepted")
-        with ann.expect_download() as download:
-            ann.click("[data-tab=threads]")
-            ann.fill("#tin", "dmc 321")
-            ann.press("#tin", "Enter")
-            ann.click("#texp")
-        assert download.value.suggested_filename.endswith(".csv")
-        ann.screenshot(path=str(tmp_path / "stash.png"))
-        bob.screenshot(path=str(tmp_path / "friends.png"), full_page=True)
-        assert errors == []
-        for page in pages.values():
-            page.context.close()
+        yield address, pool
     finally:
         web.should_exit = True
         thread.join(10)
         pool.close()
+
+
+def test_the_apps_client_signs_in_and_syncs(live, tmp_path):
+    address, _ = live
+    account = sync.Account(tmp_path / "laptop", address)
+    link = account.start_link()
+    assert not account.finish_link(link["secret"])
+    with httpx_client(address) as browser:
+        sign_in(browser, "ann", then=link["code"])
+        browser.post(f"/api/device/{link['code']}/approve")
+    assert account.finish_link(link["secret"]) and account.username == "ann"
+    assert (tmp_path / "laptop" / "account.json").stat().st_mode & 0o077 == 0
+    first = account.sync(stash(("dmc|310", 1)))
+    account.remember(first["state"])
+    again = sync.Account(tmp_path / "laptop", address)
+    assert again.username == "ann", "still signed in after a restart"
+    emptied = again.sync(stash())
+    assert emptied["state"]["items"] == [], "a removal is sent, not undone"
+    again.sign_out()
+    assert not (tmp_path / "laptop" / "account.json").exists()
+    with pytest.raises(sync.SyncError):
+        sync.Account(tmp_path / "laptop", address).sync(stash())
+    with pytest.raises(ValueError):
+        sync.Account(tmp_path, "http://example.com")
+
+
+def httpx_client(address):
+    import httpx
+
+    return httpx.Client(base_url=address, headers={"X-Stitcharr": "1"})
+
+
+def visit(browser, address, errors):
+    context = browser.new_context()
+    page = context.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: d.accept("please" if d.type == "prompt" else None))
+
+    def provider(route):
+        query = parse_qs(urlparse(route.request.url).query)
+        back = f"{query['redirect_uri'][0]}?code={page.person}&state={query['state'][0]}"
+        route.fulfill(status=200, content_type="text/html", body=f"<script>location.replace({json.dumps(back)})</script>")
+
+    page.route("https://fake.example/**", provider)
+    page.goto(address)
+    return page
+
+
+def add_thread(page, text):
+    page.click("[data-tab=threads]")
+    page.fill("#tin", text)
+    page.press("#tin", "Enter")
+
+
+def join(page, name):
+    page.person = name
+    page.click("[data-tab=sources]")
+    page.click("[data-acct=signin]")
+    page.wait_for_selector(f"text=Signed in as {name}", state="attached")
+    page.wait_for_selector("text=Synced at", state="attached")
+
+
+def test_in_a_browser(live, browser, tmp_path):
+    address, pool = live
+    errors = []
+    ann, bob = visit(browser, address, errors), visit(browser, address, errors)
+
+    add_thread(bob, "dmc 310 x2")
+    bob.wait_for_timeout(600)
+    bob.reload()
+    bob.click("[data-tab=threads]")
+    assert "310" in bob.inner_text("#tres"), "kept in the browser without an account"
+    chart_pdf(tmp_path / "fox.pdf", [KEY, GRID])
+    bob.click("[data-tab=pattern]")
+    with bob.expect_file_chooser() as chooser:
+        bob.click("#ppdf")
+    chooser.value.set_files(str(tmp_path / "fox.pdf"))
+    bob.wait_for_selector("#pview:not([hidden])")
+    bob.reload()
+    bob.click("[data-tab=pattern]")
+    bob.wait_for_selector("#plist >> text=fox")
+    with pool.connection() as c:
+        assert c.execute("SELECT count(*) AS n FROM users").fetchone()["n"] == 0
+
+    join(bob, "bob")
+    bob.click("[data-tab=threads]")
+    assert "310" in bob.inner_text("#tres"), "what was added first joined the account"
+    bob.click("[data-tab=pattern]")
+    bob.wait_for_selector("#plist >> text=fox")
+
+    elsewhere = visit(browser, address, errors)
+    join(elsewhere, "bob")
+    elsewhere.click("[data-tab=threads]")
+    assert "310" in elsewhere.inner_text("#tres")
+    add_thread(elsewhere, "dmc 666")
+    elsewhere.wait_for_timeout(2500)
+    bob.click("[data-tab=sources]")
+    bob.click("[data-acct=sync]")
+    bob.wait_for_selector("#tres >> text=666", state="attached")  # the site's policy forbids eval
+
+    join(ann, "ann")
+    ann.click("[data-tab=friends]")
+    ann.fill("#frname", "bob")
+    ann.press("#frname", "Enter")
+    ann.wait_for_selector("text=Waiting for: bob")
+    bob.click("[data-tab=friends]")
+    bob.click("[data-act=befriend]")
+    bob.wait_for_selector("[data-act=stash]")
+    ann.fill("#frq", "dmc 310")
+    ann.press("#frq", "Enter")
+    ann.click("#frfound [data-act=ask]")
+    ann.wait_for_selector("#frfound >> text=Asked")
+    ann.click("#frlist [data-act=stash]")
+    ann.wait_for_selector(".fr-shade >> text=DMC 310")
+    assert "bob’s stash · 2 threads, 3 skeins" in ann.text_content("#frstash")
+    ann.screenshot(path=str(tmp_path / "theirs.png"))
+
+    bob.click("[data-tab=friends]")
+    bob.screenshot(path=str(tmp_path / "me.png"))  # any real picture will do
+    with bob.expect_file_chooser() as chooser:
+        bob.click("#frpic")
+    chooser.value.set_files(str(tmp_path / "me.png"))
+    bob.wait_for_selector("#frpic >> xpath=../span/img")
+    ann.click("#frinvite")
+    ann.wait_for_selector("#frlink", state="visible")
+    cat = visit(browser, address, errors)
+    cat.person = "cat"
+    cat.goto(ann.input_value("#frlink"))
+    cat.click("text=Continue with GitHub")
+    cat.click("#ok")
+    cat.wait_for_selector("text=You are now friends.")
+    cat.context.close()
+    bob.screenshot(path=str(tmp_path / "friends.png"), full_page=True)
+
+    bob.click("[data-tab=sources]")
+    bob.click("[data-acct=signout]")
+    bob.wait_for_selector("text=No account needed", state="attached")
+    bob.click("[data-tab=threads]")
+    assert "310" not in bob.inner_text("#tres"), "signing out takes the account's data with it"
+    assert errors == []
+    for page in (ann, bob, elsewhere):
+        page.context.close()

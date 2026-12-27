@@ -94,3 +94,48 @@ def adopt_old_data(data: Path) -> None:
     old = data.parent.parent / "Floss Matcher" / data.name
     if old != data and (old / "collection.json").exists() and not (data / "collection.json").exists():
         shutil.copytree(old, data, dirs_exist_ok=True)
+
+
+def merge(base, mine, theirs) -> dict:
+    """Three-way merge of two copies of a stash that were last alike at `base`
+    (None if they have never been synced). Whatever only one side changed is
+    taken from that side, removals included. Where both changed the same thing,
+    `mine` wins."""
+    fresh = base is None
+    base, mine, theirs = normalise(base or {}), normalise(mine), normalise(theirs)
+
+    def pick(b, m, t):
+        return t if m == b else m
+
+    def by(rows, field):
+        return {row[field]: row for row in rows}
+
+    def three(b, m, t):
+        """Merge keyed entries, keeping the order of `theirs` with new ones of `mine` after."""
+        out = {}
+        for k in [*t, *(k for k in m if k not in t)]:
+            value = pick(b.get(k), m.get(k), t.get(k))
+            if value is not None:
+                out[k] = value
+        return out
+
+    items = list(three(by(base["items"], "k"), by(mine["items"], "k"), by(theirs["items"], "k")).values())
+    taken = set()
+    for n, item in enumerate(items):  # two devices may have filed different threads in one slot
+        if item["l"]:
+            slot = (item["l"]["b"], item["l"]["s"])
+            if slot in taken:
+                items[n] = dict(item, l=None)
+            taken.add(slot)
+    patterns = list(three(by(base["patterns"], "name"), by(mine["patterns"], "name"), by(theirs["patterns"], "name")).values())
+    out = dict(theirs, items=items, patterns=patterns)
+    for name in ("sort", "showde", "theme", "addbrand", "layout"):
+        out[name] = pick(base[name], mine[name], theirs[name])
+    # The boxes go together: a shape from one copy and a spare count from another may not fit.
+    shape = ("cols", "rows", "per", "spare", "nbox", "boxes")
+    changed = any(mine[n] != base[n] for n in shape)
+    if fresh and not mine["items"]:
+        changed = False
+    for name in shape:
+        out[name] = (mine if changed else theirs)[name]
+    return normalise(out)

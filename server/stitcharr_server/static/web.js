@@ -1,16 +1,17 @@
-// The web app: does in the browser what the desktop app does around the page, then adds Friends.
+// The website: keeps data in this browser, or with an account on the server,
+// and does what the desktop app does around the page.
 (() => {
 const WEB = window.__WEB__;
+const user = WEB.username;
 const el = id => document.getElementById(id);
 
 async function api(method, url, body, raw) {
   const headers = {'X-Stitcharr': '1'};
   if (body !== undefined && !raw) headers['Content-Type'] = 'application/json';
-  const r = await fetch(url, {method, headers, body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
-    keepalive: method === 'PUT' && !raw && JSON.stringify(body).length < 60000});
-  if (r.status === 401) { location.reload(); throw new Error('Signed out'); }
+  const r = await fetch(url, {method, headers, body: body === undefined ? undefined : raw ? body : JSON.stringify(body)});
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(typeof data.detail === 'string' ? data.detail : 'That didn’t work.'), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error(r.status === 401 ? 'You’ve been signed out. Reload to sign in again.'
+    : typeof data.detail === 'string' ? data.detail : 'That didn’t work.'), {status: r.status});
   return data;
 }
 
@@ -20,34 +21,107 @@ function banner(text) {
   b.textContent = text; b.hidden = !text;
 }
 
-// ---------- saving ----------
-let rev = WEB.rev, savedColl = window.__collJSON, saving = false, stale = false;
-const savedProg = {};
-async function save() {
-  if (saving || stale) return;
-  saving = true;
-  try {
-    const raw = window.__collJSON;
-    if (raw !== savedColl) {
-      rev = (await api('PUT', '/api/collection', {rev, state: JSON.parse(raw)})).rev;
-      savedColl = raw;
-    }
-    for (const [id, value] of Object.entries(JSON.parse(window.__progJSON || '{}'))) {
-      const text = JSON.stringify(value);
-      if (savedProg[id] === text) continue;
-      try { await api('PUT', `/api/patterns/${id}/progress`, value); }
-      catch (e) { if (e.status !== 404) throw e; }  // the pattern was deleted: nothing to keep
-      savedProg[id] = text;
-    }
-    banner('');
-  } catch (e) {
-    if (e.status === 409) { stale = true; banner('Your stash was changed on another device. Reload this page before changing anything else.'); }
-    else banner('Not saved yet: ' + e.message + ' Trying again.');
-  }
-  saving = false;
+// ---------- the stash ----------
+const KEY = 'stitcharr.' + (user ? 'user.' + user : 'guest');
+const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+let kept = read(KEY), base = null, saved, syncing = false, due = Infinity, note = '';
+if (user) {
+  base = kept ? kept.base : WEB.state;
+  if (kept) window.__applyState(kept.state);
+} else if (kept) window.__applyState(kept.state);
+saved = window.__collJSON;
+
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify({state: JSON.parse(window.__collJSON), base})); banner(''); }
+  catch { banner('This browser won’t store data, so changes will be lost when you close it.'); }
 }
-addEventListener('pagehide', save);
-addEventListener('beforeunload', e => { if (window.__collJSON !== savedColl) { save(); e.preventDefault(); } });
+function showAccount() {
+  window.__account({web: true, username: user, providers: WEB.providers, status: note});
+}
+
+// What was added here before signing in joins the account, once.
+async function bringGuest() {
+  const guest = read('stitcharr.guest');
+  // Changes made here while signed out of this account go up first, so the merge below can't replace them.
+  if (guest && kept) await sync();
+  if (guest && (guest.state.items.length || guest.state.patterns.length)) {
+    const answer = await api('POST', '/api/sync', {base: null, state: guest.state});
+    window.__applyState(answer.state);
+    base = answer.state; saved = window.__collJSON; store();
+  }
+  localStorage.removeItem('stitcharr.guest');
+  for (const p of await idb.all()) {
+    const meta = await api('POST', '/api/patterns?' + new URLSearchParams({name: p.meta.name + '.pdf', brand: p.brand}), p.pdf, true);
+    await api('PUT', `/api/patterns/${meta.id}/progress`, p.progress || {});
+    await idb.remove(p.id);
+  }
+  window.__library(await api('GET', '/api/patterns'));
+}
+
+async function sync() {
+  if (!user || syncing) return;
+  syncing = true; due = Infinity;
+  const sent = window.__collJSON;
+  let wait = 30000;
+  try {
+    const answer = await api('POST', '/api/sync', {base, state: JSON.parse(sent)});
+    if (answer.username !== user) location.reload();
+    if (!answer.changed) base = answer.state;
+    else if (window.__applyState(answer.state, sent)) base = answer.state;
+    else { base = JSON.parse(sent); wait = 1000; }  // changed while we were away: merge again
+    saved = window.__collJSON; store();
+    note = 'Synced at ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '.';
+  } catch (e) {
+    note = 'Not synced yet: ' + (e.status ? e.message : 'the server can’t be reached.') + ' Changes are kept in this browser.';
+  }
+  syncing = false; due = Math.min(due, Date.now() + wait);
+  showAccount();
+}
+
+// ---------- patterns without an account live in this browser ----------
+const idb = (() => {
+  let open;
+  const run = (mode, work) => (open ||= new Promise((ok, no) => {
+    const r = indexedDB.open('stitcharr', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('patterns', {keyPath: 'id'});
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  })).then(db => new Promise((ok, no) => {
+    const t = db.transaction('patterns', mode), r = work(t.objectStore('patterns'));
+    t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error);
+  }));
+  return {all: () => run('readonly', s => s.getAll()), get: id => run('readonly', s => s.get(id)),
+    put: p => run('readwrite', s => s.put(p)), remove: id => run('readwrite', s => s.delete(id))};
+})();
+function summary(p) {
+  let total = 0, done = 0;
+  p.meta.pages.forEach((page, n) => {
+    const cells = new Set(page.cells.map(([c, r]) => c + ',' + r));
+    total += cells.size;
+    done += ((p.progress.done || {})[n] || []).filter(k => cells.has(k)).length;
+  });
+  return {id: p.id, name: p.meta.name, pages: p.meta.pages.length, threads: p.meta.threads.length, total, done};
+}
+const guestList = async () => (await idb.all()).sort((a, b) => b.id.localeCompare(a.id)).map(summary);
+
+const patterns = user ? {
+  add: (file, brand) => api('POST', '/api/patterns?' + new URLSearchParams({name: file.name, brand}), file, true),
+  list: () => api('GET', '/api/patterns'),
+  open: id => api('GET', `/api/patterns/${id}`),
+  page: async (id, n) => (await api('GET', `/api/patterns/${id}/pages/${n}`)).uri,
+  remove: id => api('DELETE', `/api/patterns/${id}`),
+  progress: (id, value) => api('PUT', `/api/patterns/${id}/progress`, value),
+} : {
+  add: async (file, brand) => {
+    const {meta, pages} = await api('POST', '/api/parse?' + new URLSearchParams({name: file.name, brand}), file, true);
+    await idb.put({id: meta.id, meta, pages, progress: {}, brand, pdf: file});
+    return meta;
+  },
+  list: guestList,
+  open: async id => { const p = await idb.get(id); return {meta: p.meta, progress: p.progress}; },
+  page: async (id, n) => (await idb.get(id)).pages[n],
+  remove: id => idb.remove(id),
+  progress: async (id, value) => { const p = await idb.get(id); if (p) await idb.put({...p, progress: value}); },
+};
 
 // ---------- files ----------
 function chooser(accept, picked, cancelled) {
@@ -64,10 +138,9 @@ const csvInput = chooser('.csv,.txt', async f => {
 const pdfInput = chooser('.pdf', async f => {
   window.__pdfDone('Reading the chart…');
   try {
-    const q = new URLSearchParams({name: f.name, brand: el('pbr').value});
-    const meta = await api('POST', '/api/patterns?' + q, f, true);
+    const meta = await patterns.add(f, el('pbr').value);
     window.__newPalette(meta.name, meta.threads);
-    window.__library(await api('GET', '/api/patterns'));
+    window.__library(await patterns.list());
     window.__chart(meta, {});
   } catch (e) { window.__pdfDone(e.message, true); }
 }, () => window.__pdfDone('Cancelled.'));
@@ -75,19 +148,59 @@ const pdfInput = chooser('.pdf', async f => {
 el('timp').addEventListener('click', () => csvInput.click());
 el('ppdf').addEventListener('click', () => pdfInput.click());
 
-async function chart(command) {
-  const {op, id, n} = command;
+async function chart({op, id, n}) {
   try {
-    if (op === 'open') { const p = await api('GET', `/api/patterns/${id}`); window.__chart(p.meta, p.progress); }
-    else if (op === 'page') window.__chartPage(id, n, (await api('GET', `/api/patterns/${id}/pages/${n}`)).uri);
+    if (op === 'open') { const p = await patterns.open(id); window.__chart(p.meta, p.progress); }
+    else if (op === 'page') window.__chartPage(id, n, await patterns.page(id, n));
     else if (op === 'delete' || op === 'list') {
-      if (op === 'delete') await api('DELETE', `/api/patterns/${id}`);
-      window.__library(await api('GET', '/api/patterns'));
+      if (op === 'delete') await patterns.remove(id);
+      window.__library(await patterns.list());
     }
   } catch (e) { window.__pdfDone(e.message, true); }
 }
 
-setInterval(() => {
+// ---------- account ----------
+async function account({op, provider}) {
+  try {
+    if (op === 'signin') { location.href = '/auth/' + encodeURIComponent(provider); }
+    else if (op === 'sync') await sync();
+    else if (op === 'signout') {
+      await sync();
+      await api('POST', '/api/logout');
+      if (note.startsWith('Synced')) localStorage.removeItem(KEY);  // nothing left that the account lacks
+      location.reload();
+    } else if (op === 'rename') {
+      const name = prompt('New username (friends find you by it):', user);
+      if (!name) return;
+      const answer = await api('POST', '/api/me/name', {username: name});
+      if (kept || localStorage.getItem(KEY)) { localStorage.setItem('stitcharr.user.' + answer.username, localStorage.getItem(KEY)); localStorage.removeItem(KEY); }
+      location.reload();
+    } else if (op === 'delete') {
+      const name = prompt('This deletes your account, stash and patterns from the server for good. Type your username to confirm:');
+      if (!name) return;
+      await api('POST', '/api/me/delete', {username: name});
+      localStorage.removeItem(KEY);
+      location.reload();
+    }
+  } catch (e) { note = e.message; showAccount(); }
+}
+
+// ---------- the loop ----------
+const savedProg = {};
+let progressing = false;
+async function saveProgress() {
+  if (progressing) return;
+  progressing = true;
+  for (const [id, value] of Object.entries(JSON.parse(window.__progJSON || '{}'))) {
+    const text = JSON.stringify(value);
+    if (savedProg[id] === text) continue;
+    try { await patterns.progress(id, value); savedProg[id] = text; }
+    catch (e) { if (e.status === 404) savedProg[id] = text; else banner('Progress not saved yet: ' + e.message); }
+  }
+  progressing = false;
+}
+function tick() {
+  if (window.__collJSON !== saved) { saved = window.__collJSON; store(); if (user) due = Math.min(due, Date.now() + 1500); }
   if (window.__csvReq) {
     window.__csvReq = 0;
     const a = document.createElement('a');
@@ -99,13 +212,30 @@ setInterval(() => {
   }
   window.__importReq = 0;
   if (window.__chartCmd) { const c = JSON.parse(window.__chartCmd); window.__chartCmd = ''; chart(c); }
-  save();
-}, 250);
+  if (window.__accountCmd) { const c = JSON.parse(window.__accountCmd); window.__accountCmd = ''; account(c); }
+  if (Date.now() >= due) sync();
+  saveProgress();
+}
+addEventListener('pagehide', () => { if (window.__collJSON !== saved) store(); });
+document.addEventListener('visibilitychange', () => { if (user) sync(); });
 
 // ---------- friends ----------
+// The person's picture over their initial; if they have none, the picture removes itself.
+let pictureVersion = 0;
+function face(name) {
+  return `<span class="face" aria-hidden="true">${esc(name[0].toUpperCase())}<img alt="" src="/api/users/${encodeURIComponent(name)}/picture?v=${pictureVersion}" data-face></span>`;
+}
+addEventListener('error', e => { if (e.target.dataset && 'face' in e.target.dataset) e.target.remove(); }, true);
+// Shrunk here to a small square, so a phone photo never leaves the browser at full size.
+async function shrink(file) {
+  const image = await createImageBitmap(file), side = Math.min(image.width, image.height);
+  const canvas = Object.assign(document.createElement('canvas'), {width: 160, height: 160});
+  canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 160, 160);
+  return new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
+}
 document.querySelector('[data-tab=sources]').insertAdjacentHTML('beforebegin',
   '<a class="tab-item" data-tab="friends" role="tab" tabindex="0" aria-controls="p-friends" aria-selected="false"><span class="icon icon-person"></span><span class="tab-label">Friends</span><span class="fr-badge" id="frbadge" hidden></span></a>');
-el('p-sources').insertAdjacentHTML('beforebegin', `<div class="page" id="p-friends" role="tabpanel">
+el('p-sources').insertAdjacentHTML('beforebegin', `<div class="page" id="p-friends" role="tabpanel">` + (user ? `
  <div id="frerr" class="err" role="alert" hidden></div>
  <div id="frreq"></div>
  <div class="hd">Who has a thread?</div>
@@ -113,98 +243,147 @@ el('p-sources').insertAdjacentHTML('beforebegin', `<div class="page" id="p-frien
  <div id="frfound"></div>
  <div class="pad"><button class="btn btn-outlined btn-block" id="frmissing">Find what my palettes are missing</button></div>
  <div id="frmiss"></div>
+ <div class="hd">Invite a friend</div>
+ <div class="pad"><button class="btn btn-primary btn-block" id="frinvite">Make an invite link</button>
+  <div id="frlinkbox" hidden><input type="text" id="frlink" aria-label="Invite link" readonly><button class="btn btn-outlined btn-block" id="frcopy">Copy link</button><div class="note">Send it to one friend. It works once, for two weeks.</div></div></div>
  <div class="hd">Friends</div>
  <form class="pad" id="fradd"><input type="text" id="frname" aria-label="Friend’s username" placeholder="Friend’s username" autocomplete="off"><button class="btn btn-primary btn-block">Send friend request</button></form>
  <div id="frsent" class="note"></div>
  <div id="frlist"></div>
  <div id="frstash"></div>
- <div class="hd">Account</div>
- <div class="pad">Signed in as <b>${esc(WEB.username)}</b>. Friends see which threads you have and how many skeins, never your boxes or patterns.
-  <div style="margin-top:8px"><button class="mini" id="frout">Sign out</button> <button class="mini" id="frgone">Delete my account…</button></div></div>
-</div>`);
+ <div id="frsuggest"></div>
+ <div class="hd">Your picture</div>
+ <div class="row">${face(user)}<div class="t"><small>Shown to anyone signed in to Stitcharr.</small></div><button class="mini" id="frpic">Choose</button><button class="mini" id="frnopic">Remove</button></div>
+ <div class="note">Your username is <b>${esc(user)}</b>. Friends see which threads you have and how many skeins, never your boxes or patterns.</div>`
+ : `<div class="note">Friends need an account, so there’s somewhere to find each other. Everything else works without one.</div>
+ <div class="pad"><button class="btn btn-primary btn-block" id="frjoin">Sign in</button></div>`) + `</div>`);
 el('p-sources').querySelectorAll('.src').forEach(s => s.childNodes.forEach(n => {
   if (n.nodeType === 3) n.textContent = n.textContent.replace('read on your computer', 'read on the Stitcharr server');
 }));
+showAccount();
 
-const named = k => { const [b, c] = k.split('|'); const t = find(b, c); return {t, label: bn(b) + ' ' + (t ? t.c : c)}; };
-const row = (k, small, buttons) => { const {t, label} = named(k);
-  return `<div class="row"><span class="sw" style="background:${t ? t.h : '#888'}"></span><div class="t"><b>${esc(label)}</b><small>${small}</small></div>${buttons}</div>`; };
-const button = (act, text, data = {}) => `<button class="mini" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${esc(text)}</button>`;
-function oops(e) { const b = el('frerr'); b.textContent = e ? e.message : ''; b.hidden = !e; if (e) b.scrollIntoView({block: 'nearest'}); }
+function friends() {
+  const named = k => { const [b, c] = k.split('|'); const t = find(b, c); return {t, label: bn(b) + ' ' + (t ? t.c : c)}; };
+  const row = (k, small, buttons) => { const {t, label} = named(k);
+    return `<div class="row"><span class="sw" style="background:${t ? bg(t) : '#888'}"></span><div class="t"><b>${esc(label)}</b><small>${small}</small></div>${buttons}</div>`; };
+  const button = (act, text, data = {}) => `<button class="mini" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${esc(text)}</button>`;
+  const oops = e => { const b = el('frerr'); b.textContent = e ? e.message : ''; b.hidden = !e; if (e) b.scrollIntoView({block: 'nearest'}); };
 
-async function refresh() {
-  const [f, r] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/requests')]);
-  const waiting = r.incoming.filter(x => x.status === 'open');
-  const count = waiting.length + f.incoming.length;
-  el('frbadge').textContent = count; el('frbadge').hidden = !count;
-  el('frreq').innerHTML =
-    (f.incoming.length ? '<div class="hd">Friend requests</div>' + f.incoming.map(u => `<div class="row"><div class="t"><b>${esc(u)}</b></div>${button('befriend', 'Accept', {user: u})}${button('unfriend', 'Ignore', {user: u})}</div>`).join('') : '') +
-    (waiting.length ? '<div class="hd">Friends asking you for skeins</div>' + waiting.map(x => row(x.thread, `${esc(x.username)} asks for ${x.qty}${x.note ? ': ' + esc(x.note) : ''}`, button('accept', 'Yes', {id: x.id}) + button('decline', 'No', {id: x.id}))).join('') : '') +
-    (r.outgoing.length ? '<div class="hd">You asked for</div>' + r.outgoing.slice(0, 20).map(x => row(x.thread, `${x.qty} from ${esc(x.username)}: ${x.status === 'open' ? 'waiting' : x.status}`, x.status === 'open' ? button('cancel', 'Cancel', {id: x.id}) : '')).join('') : '');
-  el('frsent').textContent = f.sent.length ? 'Waiting for: ' + f.sent.join(', ') : '';
-  el('frlist').innerHTML = f.friends.length ? f.friends.map(u => `<div class="row"><div class="t"><b>${esc(u)}</b></div>${button('stash', 'See stash', {user: u})}${button('unfriend', 'Remove', {user: u})}</div>`).join('') : '<div class="note">No friends yet.</div>';
+  const person = (name, buttons) => `<div class="row">${face(name)}<div class="t"><b>${esc(name)}</b></div>${buttons}</div>`;
+  const friend = (name, buttons) => `<div class="row"><button class="fr-who" data-act="stash" data-user="${esc(name)}" aria-label="Show ${esc(name)}’s stash">${face(name)}<b>${esc(name)}</b></button>${buttons}</div>`;
+  // A friend's stash as colours, grouped by family and shaded light to dark. Tapping a shade asks for it.
+  function stashView(name, theirs) {
+    const all = Object.entries(theirs).map(([k, qty]) => ({k, qty, ...named(k)}));
+    const groups = new Map([...FAM, 'Not in the colour data'].map(f => [f, []]));
+    all.forEach(x => groups.get(!x.t ? 'Not in the colour data' : family(x.t.h)).push(x));
+    const skeins = all.reduce((n, x) => n + x.qty, 0), many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const shade = x => `<button class="fr-shade" data-act="ask" data-to="${esc(name)}" data-thread="${esc(x.k)}" title="${esc(x.label + (x.t ? ' · ' + x.t.n : ''))}" aria-label="Ask for ${esc(x.label)}, ${many(x.qty, 'skein')}"><span style="background:${x.t ? bg(x.t) : '#888'}"></span><small>${esc(x.label)}${x.qty > 1 ? ' ×' + x.qty : ''}</small></button>`;
+    return `<div class="hd">${esc(name)}’s stash · ${many(all.length, 'thread')}, ${many(skeins, 'skein')}</div>` +
+      (all.length ? '<div class="note">Tap a shade to ask for a skein.</div>' : '<div class="note">Nothing in it yet.</div>') +
+      [...groups].filter(([, list]) => list.length).map(([family_, list]) => {
+        list.sort((a, z) => (a.t && z.t ? hsl(z.t.h).l - hsl(a.t.h).l : 0));
+        return `<div class="fr-fam">${esc(family_)}</div><div class="fr-shades">${list.map(shade).join('')}</div>`;
+      }).join('');
+  }
+  const pictureInput = chooser('image/jpeg,image/png', async file => {
+    try { await api('PUT', '/api/me/picture', await shrink(file), true); pictureVersion = Date.now(); redraw(); }
+    catch (e) { oops(e); }
+  }, () => {});
+  function redraw() {
+    const mine = el('frpic').closest('.row').querySelector('.face');
+    mine.outerHTML = face(user);
+    refresh().catch(oops);
+  }
+  el('frpic').onclick = () => pictureInput.click();
+  el('frnopic').onclick = async () => { await api('DELETE', '/api/me/picture').catch(oops); pictureVersion = Date.now(); redraw(); };
+  el('frinvite').onclick = async () => {
+    try { el('frlink').value = (await api('POST', '/api/invites')).url; el('frlinkbox').hidden = false; el('frlink').select(); }
+    catch (e) { oops(e); }
+  };
+  el('frcopy').onclick = async () => {
+    el('frlink').select();
+    try { await navigator.clipboard.writeText(el('frlink').value); el('frcopy').textContent = 'Copied'; }
+    catch { el('frcopy').textContent = 'Press copy on your keyboard'; }
+  };
+
+  async function refresh() {
+    const [f, r, others] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/requests'), api('GET', '/api/suggested')]);
+    el('frsuggest').innerHTML = others.length ? '<div class="hd">Suggested friends</div>' + others.map(u => person(u, button('suggest', 'Add', {user: u}))).join('') : '';
+    const waiting = r.incoming.filter(x => x.status === 'open');
+    const count = waiting.length + f.incoming.length;
+    el('frbadge').textContent = count; el('frbadge').hidden = !count;
+    el('frreq').innerHTML =
+      (f.incoming.length ? '<div class="hd">Friend requests</div>' + f.incoming.map(u => person(u, button('befriend', 'Accept', {user: u}) + button('unfriend', 'Ignore', {user: u}))).join('') : '') +
+      (waiting.length ? '<div class="hd">Friends asking you for skeins</div>' + waiting.map(x => row(x.thread, `${esc(x.username)} asks for ${x.qty}${x.note ? ': ' + esc(x.note) : ''}`, button('accept', 'Yes', {id: x.id}) + button('decline', 'No', {id: x.id}))).join('') : '') +
+      (r.outgoing.length ? '<div class="hd">You asked for</div>' + r.outgoing.slice(0, 20).map(x => row(x.thread, `${x.qty} from ${esc(x.username)}: ${x.status === 'open' ? 'waiting' : x.status}`, x.status === 'open' ? button('cancel', 'Cancel', {id: x.id}) : '')).join('') : '');
+    el('frsent').textContent = f.sent.length ? 'Waiting for: ' + f.sent.join(', ') : '';
+    el('frlist').innerHTML = f.friends.length ? f.friends.map(u => friend(u, button('unfriend', 'Remove', {user: u}))).join('') : '<div class="note">No friends yet.</div>';
+  }
+
+  async function who(keys, into) {
+    const found = await api('GET', '/api/lookup?threads=' + encodeURIComponent(keys.join(',')));
+    el(into).innerHTML = keys.map(k => { const have = found[k] || [];
+      if (!have.length) return row(k, 'None of your friends has it', '');
+      const asks = have.map(h => button('ask', 'Ask ' + h.username, {to: h.username, thread: k})).join('') +
+        (have.length > 1 ? button('ask', 'Ask all ' + have.length, {to: have.map(h => h.username).join(','), thread: k}) : '');
+      return row(k, have.map(h => `${esc(h.username)} has ${h.qty}`).join(', '), asks); }).join('');
+  }
+
+  el('frfind').onsubmit = async e => {
+    e.preventDefault(); oops();
+    const m = el('frq').value.trim().toLowerCase().match(/^(dmc|anchor|cosmo|madeira)?\s*(.+)$/);
+    const all = !m ? [] : m[1] ? [find(m[1], m[2])].filter(Boolean) : findAll(m[2]);
+    if (!all.length) return oops(new Error('No thread with that number.'));
+    await who(all.map(key), 'frfound').catch(oops);
+  };
+  el('frmissing').onclick = async () => {
+    oops();
+    const missing = new Set();
+    st.patterns.forEach(p => parsePattern(p.text, p.brand || 'dmc').found.forEach(t => { if (!have(key(t))) missing.add(key(t)); }));
+    if (!missing.size) el('frmiss').innerHTML = '<div class="note">You have every thread in your saved palettes.</div>';
+    else await who([...missing], 'frmiss').catch(oops);
+  };
+  el('fradd').onsubmit = async e => {
+    e.preventDefault(); oops();
+    const username = el('frname').value.trim();
+    if (!username) return;
+    try { await api('POST', '/api/friends', {username}); el('frname').value = ''; await refresh();
+      if (!el('frsent').textContent) el('frsent').textContent = 'Sent, if there is an account by that name.'; } catch (x) { oops(x); }
+  };
+  el('p-friends').addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const {act, user: who_, id, to, thread} = b.dataset;
+    oops();
+    try {
+      if (act === 'suggest') await api('POST', '/api/friends', {username: who_});
+      else if (act === 'befriend') await api('POST', `/api/friends/${encodeURIComponent(who_)}/accept`);
+      else if (act === 'unfriend') { if (!confirm(`Remove ${who_}?`)) return; await api('DELETE', `/api/friends/${encodeURIComponent(who_)}`); el('frstash').innerHTML = ''; }
+      else if (act === 'stash') {
+        const theirs = await api('GET', `/api/friends/${encodeURIComponent(who_)}/stash`);
+        el('frstash').innerHTML = stashView(who_, theirs);
+        el('frstash').scrollIntoView({block: 'start'});
+        return;
+      } else if (act === 'ask') {
+        const message = prompt(`Ask for ${named(thread).label}. Add a message if you like:`, '');
+        if (message === null) return;
+        await api('POST', '/api/requests', {to: to.split(','), thread, qty: 1, note: message.slice(0, 200)});
+        (b.querySelector('small') || b).textContent = 'Asked'; b.disabled = true;
+      } else await api('POST', `/api/requests/${id}/${act}`);
+      await refresh();
+    } catch (x) { oops(x); }
+  });
+  document.querySelector('[data-tab=friends]').addEventListener('click', () => sync().then(refresh).catch(oops));
+  refresh().catch(oops);
+  setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}); }, 60000);
 }
 
-async function who(keys, into) {
-  const found = await api('GET', '/api/lookup?threads=' + encodeURIComponent(keys.join(',')));
-  el(into).innerHTML = keys.map(k => { const have = found[k] || [];
-    if (!have.length) return row(k, 'None of your friends has it', '');
-    const asks = have.map(h => button('ask', 'Ask ' + h.username, {to: h.username, thread: k})).join('') +
-      (have.length > 1 ? button('ask', 'Ask all ' + have.length, {to: have.map(h => h.username).join(','), thread: k}) : '');
-    return row(k, have.map(h => `${esc(h.username)} has ${h.qty}`).join(', '), asks); }).join('');
-}
-
-el('frfind').onsubmit = async e => {
-  e.preventDefault(); oops();
-  const m = el('frq').value.trim().toLowerCase().match(/^(dmc|anchor|cosmo|madeira)?\s*(.+)$/);
-  const all = !m ? [] : m[1] ? [find(m[1], m[2])].filter(Boolean) : findAll(m[2]);
-  if (!all.length) return oops(new Error('No thread with that number.'));
-  await who(all.map(key), 'frfound').catch(oops);
-};
-el('frmissing').onclick = async () => {
-  oops();
-  const missing = new Set();
-  st.patterns.forEach(p => parsePattern(p.text, p.brand || 'dmc').found.forEach(t => { if (!have(key(t))) missing.add(key(t)); }));
-  if (!missing.size) el('frmiss').innerHTML = '<div class="note">You have every thread in your saved palettes.</div>';
-  else await who([...missing], 'frmiss').catch(oops);
-};
-el('fradd').onsubmit = async e => {
-  e.preventDefault(); oops();
-  const username = el('frname').value.trim();
-  if (!username) return;
-  try { await api('POST', '/api/friends', {username}); el('frname').value = ''; await refresh();
-    if (!el('frsent').textContent) el('frsent').textContent = 'Sent, if there is an account by that name.'; } catch (x) { oops(x); }
-};
-el('p-friends').addEventListener('click', async e => {
-  const b = e.target.closest('[data-act]');
-  if (!b) return;
-  const {act, user, id, to, thread} = b.dataset;
-  oops();
+(async () => {
   try {
-    if (act === 'befriend') await api('POST', `/api/friends/${encodeURIComponent(user)}/accept`);
-    else if (act === 'unfriend') { if (!confirm(`Remove ${user}?`)) return; await api('DELETE', `/api/friends/${encodeURIComponent(user)}`); el('frstash').innerHTML = ''; }
-    else if (act === 'stash') {
-      const theirs = await api('GET', `/api/friends/${encodeURIComponent(user)}/stash`);
-      el('frstash').innerHTML = `<div class="hd">${esc(user)}’s threads (${Object.keys(theirs).length})</div>` +
-        Object.keys(theirs).sort((a, z) => a.localeCompare(z, undefined, {numeric: true})).map(k =>
-          row(k, theirs[k] + ' skein' + (theirs[k] === 1 ? '' : 's'), button('ask', 'Ask', {to: user, thread: k}))).join('');
-      return;
-    } else if (act === 'ask') {
-      const note = prompt(`Ask for ${named(thread).label}. Add a message if you like:`, '');
-      if (note === null) return;
-      await api('POST', '/api/requests', {to: to.split(','), thread, qty: 1, note: note.slice(0, 200)});
-      b.textContent = 'Asked'; b.disabled = true;
-    } else await api('POST', `/api/requests/${id}/${act}`);
-    await refresh();
-  } catch (x) { oops(x); }
-});
-el('frout').onclick = async () => { await save(); await api('POST', '/api/logout'); location.reload(); };
-el('frgone').onclick = async () => {
-  const password = prompt('This deletes your account, stash and patterns for good. Type your password to confirm:');
-  if (!password) return;
-  try { await api('POST', '/api/me/delete', {password}); stale = true; savedColl = window.__collJSON; location.reload(); } catch (x) { oops(x); }
-};
-document.querySelector('[data-tab=friends]').addEventListener('click', () => refresh().catch(oops));
-refresh().catch(oops);
-setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}); }, 60000);
+    if (user) { friends(); await bringGuest(); due = 0; }
+    else { el('frjoin').onclick = () => document.querySelector('[data-tab=sources]').click(); window.__library(await guestList()); }
+  } catch (e) { banner(e.message); }
+  if (location.search.includes('signin=failed')) { note = 'Sign-in didn’t finish. Try again.'; showAccount(); }
+  setInterval(tick, 250);
+})();
 })();

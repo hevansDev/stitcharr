@@ -140,6 +140,8 @@
  <div class="src"><b>Stitcharr</b><small style="word-break:normal;overflow-wrap:break-word">Find the closest thread to any colour, keep track of your stash and see where everything lives in your boxes. Free software, made by Hugh Evans.</small>
   <div class="mrow" style="margin-top:10px"><a class="btn btn-outlined" href="https://github.com/hevansDev/stitcharr" rel="noopener" style="text-decoration:underline">View on GitHub</a><a class="btn btn-outlined" id="kofi" href="https://ko-fi.com/hughevans" rel="noopener" style="text-decoration:underline">Support on Ko-fi</a></div>
   <small style="margin-top:8px;word-break:normal;overflow-wrap:break-word">Free, with no adverts. A tip on Ko-fi is entirely optional and unlocks nothing.</small></div>
+ <div class="hd" id="accthd" hidden>Account</div>
+ <div class="src" id="acct" hidden></div>
  <div class="hd">Display</div>
  <div class="src"><label for="theme" style="display:block;font-size:16px;color:#111;margin:0 0 6px"><b style="display:inline">Appearance</b></label><select id="theme" style="width:100%;min-height:44px;font-size:16px"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
   <label style="display:flex;gap:10px;align-items:center;margin:14px 0 0;font-size:16px;color:#111;min-height:44px"><input type="checkbox" id="showde" style="margin:0"> Show ΔE numbers next to each match</label></div>
@@ -210,7 +212,10 @@ const T=[];
 DATA.dmc.forEach(([c,h,n])=>T.push({b:'dmc',c,h,n}));
 DATA.cosmo.forEach(([c,h])=>T.push({b:'cosmo',c,h,n:''}));
 DATA.madeira.forEach(([c,h,n])=>T.push({b:'madeira',c,h,n}));
-DATA.anchor.forEach(([c,h,refs,nm,real])=>T.push({b:'anchor',c,h,refs,real:!!real,n:[nm,refs.length?(real?'equivalent: DMC ':'≈ DMC ')+refs.slice(0,3).join(', ')+(refs.length>3?'…':''):''].filter(Boolean).join(' · ')}));
+/* Striped (multicolour) threads have no single colour: they get a striped swatch and are never offered as a match. */
+const STRIPES="url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath fill='%23bbbbbb' d='M0 0h12v12H0z'/%3E%3Cpath fill='%23666666' d='M0 0h6L0 6zm12 0v6L6 12H0L12 0z'/%3E%3C/svg%3E&quot;)";
+const bg=t=>t.multi?STRIPES:t.h;
+DATA.anchor.forEach(([c,h,refs,nm,real,multi])=>T.push({b:'anchor',c,h,multi:!!multi,refs,real:!!real,n:[nm,refs.length?(real?'equivalent: DMC ':'≈ DMC ')+refs.slice(0,3).join(', ')+(refs.length>3?'…':''):''].filter(Boolean).join(' · ')}));
 const $=id=>document.getElementById(id);
 const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
 function lab(h){let [r,g,b]=rgb(h).map(v=>{v/=255;return v>.04045?Math.pow((v+.055)/1.055,2.4):v/12.92});
@@ -253,7 +258,7 @@ function parseOne(v){v=v.trim();if(!v)return null;const h=parseHex(v);
  if(v[0]==='#'&&h)return{h,label:h.toUpperCase(),n:'Entered colour'};
  const m=v.toLowerCase().match(/^(dmc|anchor|cosmo|madeira)?\s*(.+)$/);
  const t=m&&(m[1]?find(m[1],m[2]):findAll(m[2])[0]);
- if(t)return{h:t.h,label:bn(t.b)+' '+t.c,n:t.n};
+ if(t)return{h:t.h,multi:t.multi,label:bn(t.b)+' '+t.c,n:t.n};
  return h?{h,label:h.toUpperCase(),n:'Entered colour'}:null}
 const targetTitle=()=>st.src?bn(st.src.b)+' '+st.src.c:'Custom colour';
 const targetSub=()=>(st.src?st.src.n+' · ':'')+st.hex.toUpperCase();
@@ -262,7 +267,7 @@ function tgtHtml(){return`<div class="sw" style="background:${st.hex}"></div><di
 function renderMatch(){
  if($('hexpick'))$('hexpick').value=/^#[0-9a-f]{6}$/i.test(st.hex)?st.hex.toLowerCase():'#a10c39';
  const srcLab=lab(st.hex),show=$('show').value,n=+$('n').value;
- let list=T.filter(t=>show==='both'||(show==='mine'?have(key(t)):t.b===show));if(st.src)list=list.filter(t=>t!==st.src);
+ let list=T.filter(t=>!t.multi&&(show==='both'||(show==='mine'?have(key(t)):t.b===show)));if(st.src)list=list.filter(t=>t!==st.src);
  list=list.map(t=>({t,d:dE(srcLab,t.lab)})).sort((a,b)=>a.d-b.d).slice(0,n);
  $('tgt1').innerHTML=tgtHtml();
  $('res').innerHTML=list.map((x,i)=>{const[l,c]=tag(x.d);
@@ -370,7 +375,7 @@ const locLine=t=>{
  return`<div class="qty"><button class="mini wide" data-ledit="${esc(t.k)}">${t.l?esc(locText(t.k)):'Set location'}</button></div>`};
 function renderThreads(){
  const all=st.coll.map((k,i)=>{const[b,c]=k.split('|'),f=find(b,c),t=st.dates[k]??null,q=st.qty[k]??1,l=st.loc[k]||null;
-  return f?{k,i,t,q,l,b:f.b,c:f.c,h:f.h,n:f.n,nm:nameOf(f),hs:hsl(f.h),known:true}:{k,i,t,q,l,b,c,h:'#dddddd',n:'Not in the colour data (still saved)',nm:'',hs:{h:0,s:0,l:1},known:false}});
+  return f?{k,i,t,q,l,b:f.b,c:f.c,h:f.h,multi:f.multi,n:f.n,nm:nameOf(f),hs:hsl(f.h),known:true}:{k,i,t,q,l,b,c,h:'#dddddd',n:'Not in the colour data (still saved)',nm:'',hs:{h:0,s:0,l:1},known:false}});
  const maxB=Math.max(0,...all.map(t=>t.l?t.l.b:0));let opts='<option value="all">All locations</option>';
  for(let b=1;b<=maxB;b++)opts+=`<option value="${b}">Box ${b}</option>`;opts+='<option value="none">No location</option>';
  $('tbox').innerHTML=opts;if(![...$('tbox').options].some(o=>o.value===st.boxFilter))st.boxFilter='all';$('tbox').value=st.boxFilter;
@@ -380,7 +385,7 @@ function renderThreads(){
  let lastG=null;
  $('tres').innerHTML=items.length?items.map(t=>{const g=t.l?t.l.b+'|'+slotInfo(t.l.s,t.l.b).comp:'';let head='';
   if(st.sort==='loc'&&g!==lastG){lastG=g;head=`<div class="hd">${g?'Box '+t.l.b+' · compartment '+slotInfo(t.l.s,t.l.b).comp:'No location'}</div>`}
-  return head+`<div class="row" data-row="${esc(t.k)}"><div class="sw" style="background:${t.h}"></div><div class="t"><b>${bn(t.b)} ${esc(t.c)}</b><small>${esc(t.n)}</small><small>Added ${esc(fmtDate(t.t))}</small><div class="qty${t.q?'':' out'}"><button class="mini" data-q="${esc(t.k)}|-1" aria-label="One fewer skein">−</button><b>${t.q}</b> skein${t.q===1?'':'s'}<button class="mini" data-q="${esc(t.k)}|1" aria-label="One more skein">+</button></div>${locLine(t)}</div><button class="mini" data-rm="${esc(t.k)}" aria-label="Remove">×</button></div>`}).join(''):'<div class="note">'+(all.length?'No threads match this filter.':'No threads saved yet.')+'</div>'}
+  return head+`<div class="row" data-row="${esc(t.k)}"><div class="sw" style="background:${bg(t)}"></div><div class="t"><b>${bn(t.b)} ${esc(t.c)}</b><small>${esc(t.n)}</small><small>Added ${esc(fmtDate(t.t))}</small><div class="qty${t.q?'':' out'}"><button class="mini" data-q="${esc(t.k)}|-1" aria-label="One fewer skein">−</button><b>${t.q}</b> skein${t.q===1?'':'s'}<button class="mini" data-q="${esc(t.k)}|1" aria-label="One more skein">+</button></div>${locLine(t)}</div><button class="mini" data-rm="${esc(t.k)}" aria-label="Remove">×</button></div>`}).join(''):'<div class="note">'+(all.length?'No threads match this filter.':'No threads saved yet.')+'</div>'}
 function locClick(e){const g=a=>e.target.closest(a);
  if(g('[data-ledit]')){st.editLoc=g('[data-ledit]').dataset.ledit;st.locErr='';st.editVals=null;renderThreads();return true}
  if(g('[data-lcancel]')){st.editLoc=null;st.locErr='';st.editVals=null;renderThreads();return true}
@@ -408,7 +413,7 @@ function renderMap(){const det=$('mapmenu');if(!det)return;const tq=($('tfind').
    const segs=slotsOf(b,m).map((sl,p)=>{const k=occ[b+'|'+sl];if(!k)return'<b class="x"></b>';any=true;
     const[bb,cc]=k.split('|'),f=find(bb,cc),h=mapMatch(k,tq);if(h)hitC=true;
     const tip=compLabel(ci,b)+' · #'+(p+1)+' · '+bn(bb)+' '+cc+(f&&nameOf(f)?' · '+nameOf(f):'');
-    return`<b style="background:${f?f.h:'#dddddd'}" class="${tq?(h?'hl':'dim'):''}" data-tip="${esc(tip)}" data-k="${esc(k)}" title="${esc(tip)}"></b>`}).join('');
+    return`<b style="background:${f?bg(f):'#dddddd'}" class="${tq?(h?'hl':'dim'):''}" data-tip="${esc(tip)}" data-k="${esc(k)}" title="${esc(tip)}"></b>`}).join('');
    const inPick=pick&&m.r>=pick.r&&m.r<pick.r+pick.h&&m.c>=pick.c&&m.c<pick.c+pick.w;
    const press=merging?` role="button" tabindex="0" data-cell="${b}|${ci}" aria-pressed="${!!inPick}" aria-label="Compartment ${compLabel(ci,b)}${m.cells.length>1?', merged':''}"`:'';
    return`<div class="bxc${any?'':' e'}${hitC?' hit':''}${inPick?' pick':''}" style="${area(m)}"${press}><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
@@ -444,7 +449,7 @@ function mergeClick(e){
 $('mapout').addEventListener('click',e=>{if(mergeClick(e))e.stopImmediatePropagation()});
 $('mapout').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.cell){e.preventDefault();e.target.click()}});
 function planOrder(mode){
- const o=st.coll.map(k=>{const[b,c]=k.split('|'),f=find(b,c);return f?{k,i:0,b:f.b,c:f.c,h:f.h,hs:hsl(f.h),refs:f.refs,fam:family(f.h)}:null}).filter(Boolean);
+ const o=st.coll.map(k=>{const[b,c]=k.split('|'),f=find(b,c);return f?{k,i:0,b:f.b,c:f.c,h:f.h,multi:f.multi,hs:hsl(f.h),refs:f.refs,fam:family(f.h)}:null}).filter(Boolean);
  const nk=x=>x.b==='dmc'?x.c:((x.refs&&x.refs[0])||x.c);
  if(mode==='rainbow')return o.sort(sorters.colour);
  if(mode==='brand-num')return o.sort(sorters.brand);
@@ -575,7 +580,7 @@ function addOne(t,qn){const kk=key(t),add=qn===null?1:qn;
  st.qty[kk]=Math.min(999,(st.qty[kk]??1)+add);st.coll.splice(st.coll.indexOf(kk),1);st.coll.push(kk);st.dates[kk]=Date.now();return[]}
 /* A number sold by several brands waits here until one of the colours is tapped. */
 function renderPicks(){$('tpick').innerHTML=picks.map((p,i)=>`<div class="pickrow" role="group" aria-label="Brands with number ${esc(p.num)}"><div class="pickq">Which ${esc(p.num.toUpperCase())}?</div><div class="picks">`+
- p.all.map((t,j)=>`<button type="button" class="pickb" data-pick="${i}|${j}"><span class="sw" style="background:${t.h}"></span><span><b>${esc(bn(t.b))} ${esc(t.c)}</b><br>${esc(t.n)}</span></button>`).join('')+'</div></div>').join('')}
+ p.all.map((t,j)=>`<button type="button" class="pickb" data-pick="${i}|${j}"><span class="sw" style="background:${bg(t)}"></span><span><b>${esc(bn(t.b))} ${esc(t.c)}</b><br>${esc(t.n)}</span></button>`).join('')+'</div></div>').join('')}
 $('tpick').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;const[i,j]=b.dataset.pick.split('|').map(Number),p=picks[i];
  picks.splice(i,1);placeAll(addOne(p.all[j],p.qty));saveColl();renderPicks();if(!picks.length&&!$('terr').dataset.bad)$('terr').style.display='none';renderThreads();keepFocus('tin')};
 function addThreads(text){picks=[];const parts=text.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean),bad=[],fresh=[];
@@ -635,7 +640,7 @@ function runPattern(keep){if(keep!==true)st.pconf=false;
  st.takeSel=Object.fromEntries(cands.map(c=>[c.k,c.k in prev?prev[c.k]:c.s==='have']));st.takeCands=cands;
  const on=cands.filter(c=>st.takeSel[c.k]),onSk=on.reduce((a,c)=>a+(st.qty[c.k]??1),0);
  const why=c=>c.s==='have'?'Exact · '+sk(c.k):c.s==='same'?'Same colour as '+lbl(c.forP)+' · '+sk(c.k):c.s==='none'?'No close match for '+lbl(c.forP)+' · nearest you own, '+tag(c.d)[0].toLowerCase()+(st.showDE?' (ΔE '+c.d.toFixed(1)+')':'')+' · '+sk(c.k):'Close to '+lbl(c.forP)+' · '+tag(c.d)[0].toLowerCase()+(st.showDE?' (ΔE '+c.d.toFixed(1)+')':'')+' · '+sk(c.k);
- const takeRow=c=>`<label class="row take"><input type="checkbox" data-take="${esc(c.k)}"${st.takeSel[c.k]?' checked':''}${st.pconf?' disabled':''}><span class="sw" style="background:${c.t.h}"></span><span class="t"><b>${esc(lbl(c.t))}</b><small>${esc(why(c)+locSuf(c.k))}</small></span></label>`;
+ const takeRow=c=>`<label class="row take"><input type="checkbox" data-take="${esc(c.k)}"${st.takeSel[c.k]?' checked':''}${st.pconf?' disabled':''}><span class="sw" style="background:${bg(c.t)}"></span><span class="t"><b>${esc(lbl(c.t))}</b><small>${esc(why(c)+locSuf(c.k))}</small></span></label>`;
  const askBtn=`<button class="btn btn-negative btn-outlined btn-block" id="takeask" data-prm="ask" style="margin:8px 0 0"${on.length?'':' disabled'}>${on.length?'Take these '+on.length+' thread'+(on.length===1?'':'s')+' out of my stash…':'Tick the threads to take out'}</button>`;
  const confirmBox=`<div class="src" style="border-left:4px solid #ff3b30;margin-top:8px"><b>Take ${on.length} thread${on.length===1?'':'s'} (${onSk} skein${onSk===1?'':'s'}) out of My stash?</b>
    <small>${esc(on.map(c=>lbl(c.t)).join(', '))}</small><small>Only the threads you ticked are taken out. You can undo straight afterwards.</small>
@@ -674,7 +679,7 @@ function keepScroll(){const y=window.scrollY,c=document.querySelector('.content'
 $('pres').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.subnum){e.preventDefault();useTyped(e.target)}});
 window.__openPatternPalette=(id,name,threads)=>{st.forPattern={id,name};st.pundo=null;$('pname').value=name;$('ptxt').value=threads.join(', ');$('pbr').value='dmc';
  document.querySelector('[data-tab=palettes]').click();runPattern()};
-function renderPats(){$('pats').innerHTML=st.patterns.length?'<div class="hd">Saved palettes</div>'+st.patterns.map((q,i)=>{const f=parsePattern(q.text,q.brand||'dmc').found;return`<div class="row"><div class="t"><b>${esc(q.name)}</b><small>${f.length} thread${f.length===1?'':'s'}</small><span class="strip" aria-hidden="true">${f.map(t=>`<i style="background:${t.h}"></i>`).join('')}</span></div><button class="mini" data-load="${i}">Open</button><button class="mini" data-delp="${i}" aria-label="Delete ${esc(q.name)}">×</button></div>`}).join(''):'<div class="note">No saved palettes yet. Type a pattern’s threads above and choose Save as palette, or add a pattern on the Patterns tab.</div>'}
+function renderPats(){$('pats').innerHTML=st.patterns.length?'<div class="hd">Saved palettes</div>'+st.patterns.map((q,i)=>{const f=parsePattern(q.text,q.brand||'dmc').found;return`<div class="row"><div class="t"><b>${esc(q.name)}</b><small>${f.length} thread${f.length===1?'':'s'}</small><span class="strip" aria-hidden="true">${f.map(t=>`<i style="background:${bg(t)}"></i>`).join('')}</span></div><button class="mini" data-load="${i}">Open</button><button class="mini" data-delp="${i}" aria-label="Delete ${esc(q.name)}">×</button></div>`}).join(''):'<div class="note">No saved palettes yet. Type a pattern’s threads above and choose Save as palette, or add a pattern on the Patterns tab.</div>'}
 $('pgo').onclick=()=>{runPattern();keepFocus('ptxt')};$('pthr').onchange=()=>runPattern();$('pbr').onchange=()=>runPattern();
 $('psave').onclick=()=>{const text=$('ptxt').value.trim();if(!text)return;const name=$('pname').value.trim()||('Palette '+(st.patterns.length+1));
  const ex=st.patterns.find(q=>q.name===name);if(ex){ex.text=text;ex.brand=$('pbr').value}else st.patterns.push({id:Date.now(),name,text,brand:$('pbr').value});
@@ -732,7 +737,7 @@ document.querySelector('.bar-tab').onclick=e=>{const a=e.target.closest('.tab-it
  document.querySelectorAll('.tab-item').forEach(x=>{x.classList.toggle('active',x===a);x.setAttribute('aria-selected',x===a?'true':'false')});
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+a.dataset.tab));
  $('ttl').textContent=a.querySelector('.tab-label').textContent;window.scrollTo(0,0);document.querySelector('.content').scrollTop=0;$('totop').hidden=true;if(a.dataset.tab==='palettes'&&$('ptxt').value.trim())runPattern()};
-(()=>{const S=window.__STATE__||{},items=Array.isArray(S.items)?S.items:[];
+function loadState(S){const items=Array.isArray(S.items)?S.items:[];st.coll=[];st.dates={};st.qty={};st.loc={};
  items.forEach(x=>{const k=typeof x==='string'?x:x&&x.k;if(typeof k==='string'&&k.includes('|')&&!st.coll.includes(k)){st.coll.push(k);st.dates[k]=(x&&typeof x==='object'&&typeof x.t==='number')?x.t:null;st.qty[k]=(x&&typeof x==='object'&&Number.isInteger(x.q)&&x.q>=0)?Math.min(999,x.q):1;const l=x&&typeof x==='object'?x.l:null;if(l&&Number.isInteger(l.b)&&Number.isInteger(l.s)&&l.b>=1&&l.s>=1)st.loc[k]={b:l.b,s:l.s}}});
  if(sorters[S.sort])st.sort=S.sort;
  const ok=(v,lo,hi,d)=>Number.isInteger(v)&&v>=lo&&v<=hi?v:d;const okB=g=>g&&typeof g==='object'&&ok(g.cols,1,30,0)&&ok(g.rows,1,26,0)&&ok(g.per,1,50,0);
@@ -740,7 +745,18 @@ document.querySelector('.bar-tab').onclick=e=>{const a=e.target.closest('.tab-it
  if(!bl.length){const c=ok(S.cols,1,30,6),r=ok(S.rows,1,26,3),pp=ok(S.per,1,50,6),n=ok(S.nbox,1,99,1);bl=Array.from({length:n},()=>({cols:c,rows:r,per:pp}))}
  st.types=[];bl.forEach(g=>{const t=st.types[st.types.length-1];if(t&&t.cols===g.cols&&t.rows===g.rows&&t.per===g.per)t.n++;else st.types.push({n:1,cols:g.cols,rows:g.rows,per:g.per})});
  st.boxes=bl;syncBoxes();st.spare=ok(S.spare,0,Math.min(...st.boxes.map(g=>g.per))-1,0);st.showDE=!!S.showde;st.theme=['system','light','dark'].includes(S.theme)?S.theme:'system';st.layout=S.layout&&typeof S.layout==='object'?{mode:['fam-num','rainbow','brand-num'].includes(S.layout.mode)?S.layout.mode:'fam-num',split:!!S.layout.split,auto:S.layout.auto!==false}:null;syncAuto();applyTheme();$('theme').value=st.theme;st.addBrand=['dmc','anchor','cosmo','madeira'].includes(S.addbrand)?S.addbrand:'';$('tbrand').value=st.addBrand;if(S.mobile){['timp','texp'].forEach(id=>{$(id).style.display='none'});$('texpmsg').textContent='Importing and exporting CSV files works in the desktop app for now.';$('texpmsg').style.display='block'}$('showde').checked=st.showDE;renderTypes();$('bspare').value=st.spare;
- st.patterns=(Array.isArray(S.patterns)?S.patterns:[]).filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string');$('tsort').value=st.sort;saveColl()})();
+ st.patterns=(Array.isArray(S.patterns)?S.patterns:[]).filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string');$('tsort').value=st.sort;saveColl()}
+loadState(window.__STATE__||{});
+/* Sync hands back a merged stash. It goes in only if nothing was changed while it was away. */
+window.__applyState=(S,expect)=>{if(expect!==undefined&&window.__collJSON!==expect)return false;loadState(S);renderThreads();renderPats();renderMatch();renderCompare();return true};
+/* The account panel. The app, or the website, says who is signed in and does what the buttons ask. */
+window.__account=a=>{const e=$('acct'),b=(act,text,extra='')=>`<button type="button" class="mini" data-acct="${act}" ${extra}>${text}</button>`;$('accthd').hidden=e.hidden=false;
+ const where=a.web?'in this browser':'on this device';
+ e.innerHTML=a.code?`<b>Finish signing in using your browser</b>Check it shows the code <b style="display:inline">${esc(a.code)}</b>, then press Connect there.<div style="margin-top:8px">${b('cancel','Cancel')}</div>`
+  :a.username?`<b>Signed in as ${esc(a.username)}</b>Your stash and palettes sync with this account.<div style="margin-top:8px">${b('sync','Sync now')} ${b('signout','Sign out')}${a.web?' '+b('rename','Change username')+' '+b('delete','Delete account…'):''}</div>`
+  :`<b>No account needed</b>Your stash is kept ${where}. Signing in is optional: it syncs your stash between the website and the apps, and lets you add friends. If this ${a.web?'browser':'device'} already has threads, they are combined with the account’s.<div style="margin-top:8px">${a.web?Object.entries(a.providers||{}).map(([k,n])=>b('signin','Sign in with '+esc(n),`data-provider="${esc(k)}"`)).join(' ')||'Sign-in isn’t set up on this server yet.':b('signin','Sign in…')}</div>`;
+ if(a.status)e.insertAdjacentHTML('beforeend',`<small role="status" style="margin-top:8px">${esc(a.status)}</small>`)};
+$('acct').onclick=e=>{const b=e.target.closest('[data-acct]');if(b)window.__accountCmd=JSON.stringify({op:b.dataset.acct,provider:b.dataset.provider||'',at:Date.now()})};
 syncBrand();setSrc(find('dmc','304'));renderThreads();renderPats();
 
 /* accessibility bootstrap */
