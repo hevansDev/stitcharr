@@ -76,3 +76,18 @@ def test_symbols_on_unprintable_codes_are_matched_from_a_tightly_spaced_key():
 
     line = run("\x87", 60) + run("DMC 701", 85)
     assert key_symbols([line], ["dmc 701"]) == {"\x87": 0}
+
+
+def test_the_ios_character_reader_agrees_with_pdfium(tmp_path):
+    from pypdf import PdfReader
+
+    from floss_matcher.chart import open_pdf
+    from floss_matcher.glyphs import page_glyphs
+
+    path = chart_pdf(tmp_path / "Robin.pdf", [KEY, GRID])
+    reader = PdfReader(path)
+    theirs = open_pdf(path).chars(1)
+    ours = page_glyphs(reader, reader.pages[1])
+    assert [c[0] for c in ours] == [c[0] for c in theirs]
+    for a, b in zip(ours, theirs):
+        assert a[1] == pytest.approx(b[1], abs=0.5) and a[2] == pytest.approx(b[2], abs=1.5)

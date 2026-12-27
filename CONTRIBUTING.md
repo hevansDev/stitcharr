@@ -126,7 +126,8 @@ briefcase create iOS && briefcase build iOS && briefcase run iOS               #
 
 - The Android build runs on an emulator, including adding a pattern from a PDF. It has not been tried on a real phone.
 - Android builds are Arm only, because `pypdfium2` has no x86_64 Android package.
-- Toga has no file dialog on Android, so `android_picker.py` asks Android's own file chooser for the PDF. iOS can't add patterns yet.
-- iOS has not been built: it needs full Xcode, not just the command line tools.
+- Toga has no file dialog on Android, so `android_picker.py` and `ios_picker.py` ask the system's own file chooser for the PDF.
+- `pypdfium2` has no iOS build. There `pdfkit.py` draws pages with Apple's PDFKit and `glyphs.py` finds the characters with `pypdf`, because PDFKit's page text drops symbol characters.
+- The iOS build runs in the Simulator (Xcode 27.3). It needs the full Xcode app, not just the command line tools, and has not been tried on a real iPhone.
 - Toga has no file dialogs on phones, so CSV import and export are hidden on phones (the page is told with `build_page(..., mobile=True)`). A share-sheet export would replace them.
 - Desktop windows 900 px wide or more get a side menu and results in columns (`@media (min-width:900px)` at the end of `app.css`). Below that you get the phone layout.

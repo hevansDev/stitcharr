@@ -63,7 +63,7 @@ class FlossMatcher(toga.App):
     def startup(self):
         self.saved = self.load_collection()
         self.view = toga.WebView(style=Pack(flex=1), on_navigation_starting=self.on_nav)
-        self.view.set_content("https://floss-matcher.invalid/", build_page(dict(self.saved, library=library.list_patterns(self.pattern_root)), mobile=toga.platform.current_platform in ("android", "iOS"), charts=toga.platform.current_platform != "iOS"))
+        self.view.set_content("https://floss-matcher.invalid/", build_page(dict(self.saved, library=library.list_patterns(self.pattern_root)), mobile=toga.platform.current_platform in ("android", "iOS")))
         self.main_window = toga.MainWindow(title=self.formal_name, size=(1180, 800))
         self.main_window.content = self.view
         self.main_window.show()
@@ -162,6 +162,10 @@ class FlossMatcher(toga.App):
     async def add_pattern(self, brand):
         if toga.platform.current_platform == "android":
             path = await android_picker.pick_pdf(self, self.paths.cache / "import")
+        elif toga.platform.current_platform == "iOS":
+            from floss_matcher import ios_picker  # needs Apple's frameworks, so only loaded here
+
+            path = await ios_picker.pick_pdf(self)
         else:
             path = await self.main_window.dialog(toga.OpenFileDialog("Add pattern PDF", file_types=["pdf"]))
         if not path:

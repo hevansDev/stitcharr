@@ -114,3 +114,9 @@ def test_the_notice_lists_every_source_the_app_credits():
     notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
     for name in ("Ratchet", "Embroiderly", "Ink/Stitch", "CosmoToRGB", "HoangEditor", "ljcortesr", "BeeWare"):
         assert name in notice, name
+
+
+def test_every_python_file_compiles():
+    # app.py and the phone modules need a real device to import, but they can still be checked for syntax
+    for path in (ROOT / "src/floss_matcher").glob("*.py"):
+        compile(path.read_text(encoding="utf-8"), str(path), "exec")

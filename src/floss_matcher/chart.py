@@ -8,6 +8,7 @@ and the characters' positions give the grid. Charts drawn any other way still
 get page pictures, and the grid can be set by hand in the app.
 """
 import struct
+import sys
 import zlib
 from collections import Counter
 from statistics import median
@@ -156,26 +157,56 @@ def find_grid(chars, symbols):
             "cols": width, "rows": height, "cells": [[c, r, t] for (c, r), t in sorted(cells.items())]}
 
 
+class _Pdfium:
+    """Pages read and drawn with pypdfium2: everywhere but iOS."""
+
+    def __init__(self, path):
+        import pypdfium2 as pdfium  # imported late so the rest of the app starts without it
+
+        self._document = pdfium.PdfDocument(str(path))
+
+    def __len__(self):
+        return len(self._document)
+
+    def size(self, index):
+        return self._document[index].get_size()
+
+    def chars(self, index):
+        return page_chars(self._document[index])
+
+    def render(self, index, scale):
+        bitmap = self._document[index].render(scale=scale, rev_byteorder=True)
+        return bitmap.width, bitmap.height, bitmap.n_channels, bitmap.stride, bitmap.buffer
+
+    def close(self):
+        self._document.close()
+
+
+def open_pdf(path):
+    if sys.platform == "ios":
+        from floss_matcher.pdfkit import Document
+
+        return Document(path)
+    return _Pdfium(path)
+
+
 def read_chart(path, threads):
     """Yields (png bytes, page info) for each page worth showing.
 
     Page info has the picture size and, when found, the grid in picture pixels.
     """
-    import pypdfium2 as pdfium  # imported late so the rest of the app starts without it
-
-    document = pdfium.PdfDocument(str(path))
+    document = open_pdf(path)
     try:
         count = min(len(document), MAX_CHART_PAGES * 2)
-        chars = [page_chars(document[i]) for i in range(count)]
+        chars = [document.chars(i) for i in range(count)]
         symbols = key_symbols(chars, threads)
         grids = [find_grid(c, symbols) for c in chars]
         chosen = [i for i in range(count) if grids[i]] or list(range(count))
         for i in chosen[:MAX_CHART_PAGES]:
-            page = document[i]
-            width, height = page.get_size()
+            width, height = document.size(i)
             scale = min(MAX_PIXELS / max(width, height), 4)
-            bitmap = page.render(scale=scale, rev_byteorder=True)
-            info = {"w": bitmap.width, "h": bitmap.height, "page": i + 1, "grid": None, "cells": []}
+            wide, high, channels, stride, buffer = document.render(i, scale)
+            info = {"w": wide, "h": high, "page": i + 1, "grid": None, "cells": []}
             grid = grids[i]
             if grid:
                 info["grid"] = {"x0": grid["x0"] * scale, "y0": (height - grid["y0"]) * scale,
@@ -184,6 +215,6 @@ def read_chart(path, threads):
                 info["cells"] = grid["cells"]
             used = {t: s for s, t in symbols.items()}
             info["symbols"] = used
-            yield png(bitmap.width, bitmap.height, bitmap.n_channels, bitmap.stride, bitmap.buffer), info
+            yield png(wide, high, channels, stride, buffer), info
     finally:
         document.close()
