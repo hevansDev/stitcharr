@@ -48,8 +48,9 @@ def test_a_number_in_several_brands_is_not_guessed(page):
     assert saved(page) == []
     message = error_text(page)
     assert "several brands" in message
-    for brand in ("dmc 310", "anchor 310", "cosmo 310", "madeira 310"):
-        assert brand in message
+    choices = page.inner_text("#tpick")
+    for brand in ("DMC 310", "Anchor 310", "Cosmo 310", "Madeira 0310"):
+        assert brand in choices
 
 
 def test_a_number_in_only_one_brand_needs_no_prefix(page):

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Floss Matcher</title>
+<title>Stitcharr</title>
 <style>{{CSS}}</style></head>
 <body>
 <header class="bar bar-nav"><h1 class="title" id="ttl">Search</h1></header>
@@ -34,12 +34,15 @@
 
 <div class="page" id="p-threads" role="tabpanel">
  <div class="hd hh">Add threads you own <button class="helpq" aria-expanded="false" aria-controls="h-add" aria-label="Help: adding threads"><span>?</span></button></div>
- <div class="helptxt" id="h-add" hidden>Separate several with commas, and add x3 for several skeins (dmc 310 x3). Adding a thread you already have adds to its skein count. A number used by only one brand needs no prefix; otherwise write dmc, anchor, cosmo or madeira. You can also tap the star next to any result on the Search tab. Saved automatically on this device.</div>
+ <div class="helptxt" id="h-add" hidden>Separate several with commas, and add x3 for several skeins (dmc 310 x3). Adding a thread you already have adds to its skein count. A number used by only one brand needs no prefix; otherwise write dmc, anchor, cosmo or madeira, or choose a brand below to use for numbers typed on their own. You can also tap the star next to any result on the Search tab. Saved automatically on this device.</div>
  <div class="pad" style="background:#fff;padding-bottom:4px">
   <input type="text" id="tin" placeholder="dmc 310, anchor 403, dmc 321" autocomplete="off">
+  <label class="note" for="tbrand" style="display:block;padding:2px 0 4px">Brand for numbers typed on their own</label>
+  <select id="tbrand" style="margin:0 0 6px"><option value="">Ask when more than one brand uses it</option><option value="dmc">DMC</option><option value="anchor">Anchor</option><option value="cosmo">Cosmo</option><option value="madeira">Madeira</option></select>
   <button class="btn btn-primary btn-block" id="tadd" style="margin:0 0 6px">Add to my stash</button>
   <button class="btn btn-outlined btn-block" id="timp" style="margin:0 0 6px">Import from a CSV file…</button>
   <div class="err" id="terr" role="alert" style="display:none;padding-left:0"></div>
+  <div id="tpick"></div>
   <div class="note" id="tnote" role="status" aria-live="polite" style="display:none;padding:4px 0 6px;color:#111"></div>
   <div class="note" id="texpmsg" role="status" aria-live="polite" style="display:none;padding:4px 0 6px"></div>
 </div>
@@ -134,16 +137,16 @@
 
 <div class="page" id="p-sources" role="tabpanel">
  <div class="hd">About</div>
- <div class="src"><b>Floss Matcher</b><small style="word-break:normal;overflow-wrap:break-word">Find the closest thread to any colour, keep track of your stash and see where everything lives in your boxes. Free software, made by Hugh Evans.</small>
-  <div class="mrow" style="margin-top:10px"><a class="btn btn-outlined" href="https://github.com/hevansDev/floss-matcher" rel="noopener" style="text-decoration:underline">View on GitHub</a><a class="btn btn-outlined" id="kofi" href="https://ko-fi.com/hughevans" rel="noopener" style="text-decoration:underline">Support on Ko-fi</a></div>
+ <div class="src"><b>Stitcharr</b><small style="word-break:normal;overflow-wrap:break-word">Find the closest thread to any colour, keep track of your stash and see where everything lives in your boxes. Free software, made by Hugh Evans.</small>
+  <div class="mrow" style="margin-top:10px"><a class="btn btn-outlined" href="https://github.com/hevansDev/stitcharr" rel="noopener" style="text-decoration:underline">View on GitHub</a><a class="btn btn-outlined" id="kofi" href="https://ko-fi.com/hughevans" rel="noopener" style="text-decoration:underline">Support on Ko-fi</a></div>
   <small style="margin-top:8px;word-break:normal;overflow-wrap:break-word">Free, with no adverts. A tip on Ko-fi is entirely optional and unlocks nothing.</small></div>
  <div class="hd">Display</div>
  <div class="src"><label for="theme" style="display:block;font-size:16px;color:#111;margin:0 0 6px"><b style="display:inline">Appearance</b></label><select id="theme" style="width:100%;min-height:44px;font-size:16px"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
   <label style="display:flex;gap:10px;align-items:center;margin:14px 0 0;font-size:16px;color:#111;min-height:44px"><input type="checkbox" id="showde" style="margin:0"> Show ΔE numbers next to each match</label></div>
  <div class="hd">Licence</div>
- <div class="src"><b>Floss Matcher</b>
+ <div class="src"><b>Stitcharr</b>
   Free software under the GNU General Public License, version 3 (GPL-3.0). Copyright 2026 Hugh Evans. You may use, share and change it, and anyone you pass it to gets the same rights. It comes with no warranty.
-  <small>Source code, the full licence and a list of bundled parts: <a href="https://github.com/hevansDev/floss-matcher" rel="noopener">github.com/hevansDev/floss-matcher</a></small></div>
+  <small>Source code, the full licence and a list of bundled parts: <a href="https://github.com/hevansDev/stitcharr" rel="noopener">github.com/hevansDev/stitcharr</a></small></div>
  <div class="src"><b>Bundled colour data and tools</b>
   Each source below keeps its own licence, shown under its name. Where it says “No licence declared”, the author has not given permission to reuse their data. Those values are included as factual reference colours, credited here, and are not relicensed by this app. If you wrote one of them and would like it removed or credited differently, please open an issue on the repository.</div>
  <div class="hd">Colour data</div>
@@ -241,7 +244,7 @@ const brandsOf=(ts)=>ts.map(t=>bn(t.b).toLowerCase()).join(', ');
 const st={brand:'dmc',hex:'#a10c39',src:null,cands:[],coll:[],dates:{},sort:'date-new',patterns:[],qty:{},pconf:false,pundo:null,loc:{},types:[{n:1,cols:6,rows:3,per:6}],boxes:[{cols:6,rows:3,per:6}],spare:0,editLoc:null,editVals:null,locErr:'',locUndo:null,layout:null,layoutUndo:null,boxFilter:'all'};
 const key=t=>t.b+'|'+t.c;
 window.__collJSON='[]';
-function saveColl(){window.__collJSON=JSON.stringify({v:2,sort:st.sort,items:st.coll.map(k=>({k,t:st.dates[k]??null,q:st.qty[k]??1,l:st.loc[k]??null})),patterns:st.patterns,cols:st.boxes[0].cols,rows:st.boxes[0].rows,per:st.boxes[0].per,spare:st.spare,nbox:st.boxes.length,boxes:st.boxes,showde:!!st.showDE,theme:st.theme,layout:st.layout});if(typeof renderMap==='function')renderMap()}
+function saveColl(){window.__collJSON=JSON.stringify({v:2,sort:st.sort,items:st.coll.map(k=>({k,t:st.dates[k]??null,q:st.qty[k]??1,l:st.loc[k]??null})),patterns:st.patterns,cols:st.boxes[0].cols,rows:st.boxes[0].rows,per:st.boxes[0].per,spare:st.spare,nbox:st.boxes.length,boxes:st.boxes,showde:!!st.showDE,theme:st.theme,addbrand:st.addBrand||'',layout:st.layout});if(typeof renderMap==='function')renderMap()}
 const have=k=>st.coll.includes(k)&&(st.qty[k]??1)>0;
 const sk=k=>{const q=st.qty[k]??1;return q+' skein'+(q===1?'':'s')};
 const find=(b,c)=>{c=String(c).trim().toLowerCase().replace(/^0+(?=\d)/,'');return T.find(t=>t.b===b&&t.c.toLowerCase().replace(/^0+(?=\d)/,'')===c)};
@@ -296,12 +299,12 @@ function placeNew(k){
  const L=st.layout;if(!L||!L.auto||st.loc[k]||!st.coll.includes(k))return null;
  const order=planOrder(L.mode),idx=order.findIndex(x=>x.k===k);if(idx<0)return null;
  const used=new Set(st.coll.filter(x=>x!==k&&st.loc[x]).map(x=>st.loc[x].b+'|'+st.loc[x].s));
- const flat=[];for(let b=1;b<=st.boxes.length;b++)for(let ci=0;ci<cpbOf(b);ci++)flat.push([b,ci]);
+ const flat=[];for(let b=1;b<=st.boxes.length;b++)comps(b).forEach(m=>flat.push([b,m.ci]));
  let start=0,nb=null;
  for(let d=1;d<order.length&&!nb;d++)for(const j of [idx-d,idx+d]){const x=order[j];if(x&&st.loc[x.k]){nb=st.loc[x.k];break}}
- if(nb&&nb.b<=st.boxes.length){const per=boxOf(nb.b).per,ci=Math.floor((nb.s-1)/per);const f=flat.findIndex(c=>c[0]===nb.b&&c[1]===ci);if(f>=0)start=f}
- for(let d=0;d<flat.length;d++)for(const f of d?[start+d,start-d]:[start]){const c=flat[f];if(!c)continue;const per=boxOf(c[0]).per;
-  for(let pos=1;pos<=per;pos++){const s=c[1]*per+pos;if(!used.has(c[0]+'|'+s)){st.loc[k]={b:c[0],s};return st.loc[k]}}}
+ if(nb&&nb.b<=st.boxes.length){const ci=slotInfo(nb.s,nb.b).ci;const f=flat.findIndex(c=>c[0]===nb.b&&c[1]===ci);if(f>=0)start=f}
+ for(let d=0;d<flat.length;d++)for(const f of d?[start+d,start-d]:[start]){const c=flat[f];if(!c)continue;
+  for(const s of slotsOf(c[0],compOf(c[0],c[1])))if(!used.has(c[0]+'|'+s)){st.loc[k]={b:c[0],s};return st.loc[k]}}
  return false}
 function placeAll(keys){const out=keys.map(k=>[k,placeNew(k)]).filter(x=>x[1]!==null);
  const ok=out.filter(x=>x[1]),no=out.filter(x=>x[1]===false);
@@ -323,7 +326,7 @@ const sorters={
  'colour':(p,q)=>{const a=p.hs,b=q.hs,ga=a.s<.12?0:1,gb=b.s<.12?0:1;return ga-gb||(ga?a.h-b.h||a.l-b.l:a.l-b.l)},
  'light':(p,q)=>p.hs.l-q.hs.l,'light-desc':(p,q)=>q.hs.l-p.hs.l,
  'brand':(p,q)=>p.b===q.b?natCmp(p.c,q.c):p.b<q.b?-1:1,
- 'loc':(p,q)=>(p.l?p.l.b:1e9)-(q.l?q.l.b:1e9)||(p.l?p.l.s:0)-(q.l?q.l.s:0)||p.i-q.i,
+ 'loc':(p,q)=>locOrder(p.l)-locOrder(q.l)||p.i-q.i,
  'qty':(p,q)=>q.q-p.q||(q.t??-1)-(p.t??-1)||q.i-p.i,
  'name':(p,q)=>String(p.nm).localeCompare(String(q.nm))||natCmp(p.c,q.c)};
 const nameOf=t=>t.b==='anchor'?t.n.split(' · ')[0].replace(/^≈.*/,''):t.n;
@@ -338,7 +341,16 @@ function family(hx){const c=hsl(hx),H=c.h;
  if(H<45)return FAM[4];if(H<70)return FAM[5];if(H<165)return FAM[6];if(H<260)return FAM[7];return FAM[8]}
 const boxOf=b=>st.boxes[Math.min(Math.max(b||1,1),st.boxes.length)-1];
 const compLabel=(ci,b)=>{const g=boxOf(b);return String.fromCharCode(65+Math.floor(ci/g.cols))+(ci%g.cols+1)};
-const slotInfo=(sl,b)=>{const g=boxOf(b),ci=Math.floor((sl-1)/g.per);return{comp:compLabel(ci,b),pos:(sl-1)%g.per+1,ci}};
+// Compartments can be merged into rectangles. Slot numbers stay per cell, so merging never moves a saved thread:
+// a merged compartment is named after its top-left cell and counts positions through its cells in turn.
+function compOf(b,ci){const g=boxOf(b),r=Math.floor(ci/g.cols),c=ci%g.cols;
+ const m=(g.merges||[]).find(([mr,mc,h,w])=>r>=mr&&r<mr+h&&c>=mc&&c<mc+w);const[mr,mc,h,w]=m||[r,c,1,1];
+ const cells=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)cells.push((mr+y)*g.cols+mc+x);
+ return{ci:mr*g.cols+mc,r:mr,c:mc,h,w,cells,size:cells.length*g.per}}
+const comps=b=>{const g=boxOf(b);return Array.from({length:g.cols*g.rows},(_,ci)=>compOf(b,ci)).filter((m,ci)=>m.ci===ci)};
+const slotsOf=(b,m,per)=>{const full=boxOf(b).per;return m.cells.flatMap(cell=>Array.from({length:per||full},(_,p)=>cell*full+p+1))};
+const slotInfo=(sl,b)=>{const g=boxOf(b),cell=Math.floor((sl-1)/g.per),m=compOf(b,cell),i=Math.max(0,m.cells.indexOf(cell));return{comp:compLabel(m.ci,b),pos:i*g.per+(sl-1)%g.per+1,ci:m.ci,size:m.size}};
+const locOrder=l=>{if(!l)return 1e12;const n=slotInfo(l.s,l.b);return l.b*1e8+n.ci*1e4+n.pos};
 const capacity=b=>{const g=boxOf(b);return g.cols*g.rows*g.per};
 const locText=k=>{const l=st.loc[k];if(!l)return'';const n=slotInfo(l.s,l.b);return'Box '+l.b+' · '+n.comp+' · #'+n.pos};
 const locCode=k=>{const l=st.loc[k];if(!l)return'';const n=slotInfo(l.s,l.b);return l.b+'·'+n.comp+'·'+n.pos};
@@ -347,10 +359,14 @@ const locSmall=k=>st.loc[k]&&have(k)?`<small class="locn">${esc(locText(k))}</sm
 const slotOwner=(b,sl,except)=>st.coll.find(k=>k!==except&&st.loc[k]&&st.loc[k].b===b&&st.loc[k].s===sl);
 function nextFree(){for(let b=1;b<=99;b++)for(let sl=1;sl<=capacity(b);sl++)if(!slotOwner(b,sl)){const n=slotInfo(sl,b);return{b,comp:n.comp,pos:n.pos}}return{b:1,comp:'A1',pos:1}}
 function parseLoc(b,compTxt,pos){const m=String(compTxt).trim().toUpperCase().match(/^([A-Z])(\d+)$/);if(!m)return null;
- if(!(b>=1&&b<=99))return null;const g=boxOf(b),r=m[1].charCodeAt(0)-65,c=+m[2]-1;if(!(r>=0&&r<g.rows&&c>=0&&c<g.cols&&pos>=1&&pos<=g.per))return null;return{b,s:(r*g.cols+c)*g.per+pos}}
+ if(!(b>=1&&b<=99))return null;const g=boxOf(b),r=m[1].charCodeAt(0)-65,c=+m[2]-1;if(!(r>=0&&r<g.rows&&c>=0&&c<g.cols&&pos>=1))return null;
+ const cell=r*g.cols+c,k=compOf(b,cell);
+ // Named by its top-left cell, the position runs through the whole compartment; any other cell means that cell alone.
+ if(cell===k.ci){if(pos>k.size)return null;return{b,s:k.cells[Math.floor((pos-1)/g.per)]*g.per+(pos-1)%g.per+1}}
+ return pos<=g.per?{b,s:cell*g.per+pos}:null}
 const locLine=t=>{
  if(st.editLoc===t.k){const n=t.l?slotInfo(t.l.s,t.l.b):null,l=st.editVals||(t.l?{b:t.l.b,comp:n.comp,pos:n.pos}:nextFree());
-  return`<div class="qty">Box <input type="number" id="lb" aria-label="Box number" min="1" max="99" value="${esc(l.b)}"> comp. <input type="text" id="lc" aria-label="Compartment, for example A3" maxlength="3" value="${esc(l.comp)}" style="width:58px;text-transform:uppercase"> # <input type="number" id="ls" aria-label="Position in compartment" min="1" max="${boxOf(l.b).per}" value="${esc(l.pos)}" style="width:54px"></div><div class="qty"><button class="mini wide" data-lsave="1">Save</button><button class="mini wide" data-lnext="1">Next free</button>${t.l?'<button class="mini wide" data-lclear="1">Clear</button>':''}<button class="mini wide" data-lcancel="1">Cancel</button></div>${st.locErr?`<div class="err" style="padding:2px 0">${esc(st.locErr)}</div>`:''}`}
+  return`<div class="qty">Box <input type="number" id="lb" aria-label="Box number" min="1" max="99" value="${esc(l.b)}"> comp. <input type="text" id="lc" aria-label="Compartment, for example A3" maxlength="3" value="${esc(l.comp)}" style="width:58px;text-transform:uppercase"> # <input type="number" id="ls" aria-label="Position in compartment" min="1" max="${t.l&&!st.editVals?n.size:boxOf(l.b).rows*boxOf(l.b).cols*boxOf(l.b).per}" value="${esc(l.pos)}" style="width:54px"></div><div class="qty"><button class="mini wide" data-lsave="1">Save</button><button class="mini wide" data-lnext="1">Next free</button>${t.l?'<button class="mini wide" data-lclear="1">Clear</button>':''}<button class="mini wide" data-lcancel="1">Cancel</button></div>${st.locErr?`<div class="err" style="padding:2px 0">${esc(st.locErr)}</div>`:''}`}
  return`<div class="qty"><button class="mini wide" data-ledit="${esc(t.k)}">${t.l?esc(locText(t.k)):'Set location'}</button></div>`};
 function renderThreads(){
  const all=st.coll.map((k,i)=>{const[b,c]=k.split('|'),f=find(b,c),t=st.dates[k]??null,q=st.qty[k]??1,l=st.loc[k]||null;
@@ -372,7 +388,8 @@ function locClick(e){const g=a=>e.target.closest(a);
  if(g('[data-lclear]')){delete st.loc[st.editLoc];st.editLoc=null;st.editVals=null;saveColl();renderThreads();renderMatch();return true}
  if(g('[data-lsave]')){const b=parseInt($('lb').value,10),comp=$('lc').value,pos=parseInt($('ls').value,10);st.editVals={b:b||1,comp,pos:pos||1};
   const L=parseLoc(b,comp,pos);
-  if(!L){if(!(b>=1&&b<=99))st.locErr='Use a box from 1 to 99.';else{const g=boxOf(b);st.locErr='Box '+b+' has compartments A1 to '+compLabel(g.cols*g.rows-1,b)+' and positions 1 to '+g.per+'.'}renderThreads();return true}
+  if(!L){if(!(b>=1&&b<=99))st.locErr='Use a box from 1 to 99.';else{const g=boxOf(b);const at=String(comp).trim().toUpperCase().match(/^([A-Z])(\d+)$/),r=at?at[1].charCodeAt(0)-65:-1,c=at?+at[2]-1:-1;
+   st.locErr='Box '+b+' has compartments A1 to '+compLabel(g.cols*g.rows-1,b)+' and positions 1 to '+(r>=0&&r<g.rows&&c>=0&&c<g.cols?compOf(b,r*g.cols+c).size:g.per)+(r>=0&&r<g.rows&&c>=0&&c<g.cols?' in '+at[0]:'')+'.'}renderThreads();return true}
   const o=slotOwner(L.b,L.s,st.editLoc);if(o){const[ob,oc]=o.split('|');st.locErr='That spot already holds '+bn(ob)+' '+oc+'.';renderThreads();return true}
   st.loc[st.editLoc]=L;st.editLoc=null;st.editVals=null;st.locErr='';saveColl();renderThreads();renderMatch();return true}
  return false}
@@ -381,41 +398,74 @@ function renderMap(){const det=$('mapmenu');if(!det)return;const tq=($('tfind').
  const placed=st.coll.filter(k=>st.loc[k]),hits=tq?placed.filter(k=>mapMatch(k,tq)):[],unplaced=tq?st.coll.filter(k=>!st.loc[k]&&mapMatch(k,tq)):[];
  $('mapsum').textContent=tq?(hits.length?hits.length+' found':'none placed'):'';
  if(!det.open)return;const out=$('mapout');
- if(!placed.length){out.innerHTML='<div class="note" style="padding:8px 0">No locations yet. Give a thread a location, or use “Suggest a box layout” above and apply it, and your boxes will appear here.</div>';return}
+ const empty=placed.length?'':'<div class="note" style="padding:8px 0">No locations yet. Give a thread a location, or use “Suggest a box layout” above and apply it. You can merge compartments before you do.</div>';
  const occ={};placed.forEach(k=>{occ[st.loc[k].b+'|'+st.loc[k].s]=k});
- const nBox=Math.max(st.boxes.length,...placed.map(k=>st.loc[k].b));let html='';
+ const nBox=Math.max(st.boxes.length,...placed.map(k=>st.loc[k].b));let html=empty;
  if(tq){html+='<div class="src" style="padding:6px 0">'+(hits.length?'<b>'+hits.length+' placed match'+(hits.length===1?'':'es')+'</b>'+hits.slice(0,12).map(k=>{const[b,c]=k.split('|'),f=find(b,c);return'<small>'+esc(bn(b)+' '+c+(f&&nameOf(f)?' · '+nameOf(f):'')+' · '+locText(k))+'</small>'}).join('')+(hits.length>12?'<small>…and '+(hits.length-12)+' more</small>':''):'<b>None of the threads matching “'+esc(tq)+'” has a location</b>')+(unplaced.length?'<small>'+unplaced.length+' matching thread'+(unplaced.length===1?' has':'s have')+' no location yet.</small>':'')+'</div>'}
- for(let b=1;b<=nBox;b++){const g=boxOf(b),cpb=g.cols*g.rows,n=placed.filter(k=>st.loc[k].b===b).length,per=g.per;
-  const cells=Array.from({length:cpb},(_,ci)=>{let any=false,hitC=false;
-   const segs=Array.from({length:per},(_,p)=>{const k=occ[b+'|'+(ci*per+p+1)];if(!k)return'<b class="x"></b>';any=true;
+ for(let b=1;b<=nBox;b++){const g=boxOf(b),n=placed.filter(k=>st.loc[k].b===b).length,per=g.per;
+  const merging=st.mergeBox===b&&b<=st.boxes.length,pick=merging?st.mergePick:null;
+  const cells=comps(b).map(m=>{const ci=m.ci;let any=false,hitC=false;
+   const segs=slotsOf(b,m).map((sl,p)=>{const k=occ[b+'|'+sl];if(!k)return'<b class="x"></b>';any=true;
     const[bb,cc]=k.split('|'),f=find(bb,cc),h=mapMatch(k,tq);if(h)hitC=true;
     const tip=compLabel(ci,b)+' · #'+(p+1)+' · '+bn(bb)+' '+cc+(f&&nameOf(f)?' · '+nameOf(f):'');
     return`<b style="background:${f?f.h:'#dddddd'}" class="${tq?(h?'hl':'dim'):''}" data-tip="${esc(tip)}" data-k="${esc(k)}" title="${esc(tip)}"></b>`}).join('');
-   return`<div class="bxc${any?'':' e'}${hitC?' hit':''}"><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
-  html+=`<div class="hd" style="padding-left:0">Box ${b} · ${g.cols} × ${g.rows} · ${n} thread${n===1?'':'s'}</div><div class="bx"><div role="img" aria-label="Box ${b}, ${g.cols} compartments across and ${g.rows} down, ${n} thread${n===1?'':'s'} filed."><div class="bxg" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${cells}</div></div><div class="bxcap" role="status" aria-live="polite">Hover over or tap a colour to see which thread it is.</div></div>`}
+   const inPick=pick&&m.r>=pick.r&&m.r<pick.r+pick.h&&m.c>=pick.c&&m.c<pick.c+pick.w;
+   const press=merging?` role="button" tabindex="0" data-cell="${b}|${ci}" aria-pressed="${!!inPick}" aria-label="Compartment ${compLabel(ci,b)}${m.cells.length>1?', merged':''}"`:'';
+   return`<div class="bxc${any?'':' e'}${hitC?' hit':''}${inPick?' pick':''}" style="${area(m)}"${press}><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
+  html+=`<div class="hd" style="padding-left:0">Box ${b} · ${g.cols} × ${g.rows} · ${n} thread${n===1?'':'s'}</div><div class="bx">${b<=st.boxes.length?mergeBar(b):''}<div role="${merging?'group':'img'}" aria-label="Box ${b}, ${g.cols} compartments across and ${g.rows} down, ${n} thread${n===1?'':'s'} filed."><div class="bxg${merging?' merging':''}" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${cells}</div></div><div class="bxcap" role="status" aria-live="polite">Hover over or tap a colour to see which thread it is.</div></div>`}
  out.innerHTML=html}
+// Tap two corners to choose a rectangle; it grows to take in any merged compartment it touches.
+function cover(b,a,z){const g=boxOf(b),at=ci=>[Math.floor(ci/g.cols),ci%g.cols];
+ let[r1,c1]=at(a),[r2,c2]=at(z);[r1,r2]=[Math.min(r1,r2),Math.max(r1,r2)];[c1,c2]=[Math.min(c1,c2),Math.max(c1,c2)];
+ for(let grew=true;grew;){grew=false;for(const[r,c,h,w]of g.merges||[]){if(r>r2||r+h-1<r1||c>c2||c+w-1<c1)continue;
+   if(r<r1||c<c1||r+h-1>r2||c+w-1>c2){r1=Math.min(r1,r);c1=Math.min(c1,c);r2=Math.max(r2,r+h-1);c2=Math.max(c2,c+w-1);grew=true}}}
+ return{r:r1,c:c1,h:r2-r1+1,w:c2-c1+1}}
+const within=(p,[r,c,h,w])=>r>=p.r&&c>=p.c&&r+h<=p.r+p.h&&c+w<=p.c+p.w;
+function mergeBar(b){
+ if(st.mergeBox!==b)return`<div class="mergebar"><button class="mini wide" data-merge="start|${b}">Merge compartments</button></div>`;
+ const p=st.mergePick,g=boxOf(b),inside=p?(g.merges||[]).filter(m=>within(p,m)):[];
+ const whole=inside.length===1&&p.r===inside[0][0]&&p.c===inside[0][1]&&p.h===inside[0][2]&&p.w===inside[0][3];
+ const name=p?compLabel(p.r*g.cols+p.c,b)+(p.h*p.w>1?' to '+compLabel((p.r+p.h-1)*g.cols+p.c+p.w-1,b):''):'';
+ const say=!p?'Tap one corner of the area to merge, then the opposite corner.':whole?name+' is one merged compartment.':p.h*p.w>1?name+' selected: '+p.h*p.w*g.per+' bobbins together.':name+' selected. Now tap the opposite corner.';
+ return`<div class="mergebar"><div class="note" role="status" style="padding:0 0 6px">${esc(say)}</div><button class="mini wide" data-merge="join|${b}"${p&&p.h*p.w>1&&!whole?'':' disabled'}>Merge</button><button class="mini wide" data-merge="split|${b}"${inside.length?'':' disabled'}>Split</button><button class="mini wide" data-merge="done|${b}">Done</button></div>`}
+function mergeClick(e){
+ const bar=e.target.closest('[data-merge]'),cell=e.target.closest('[data-cell]');if(!bar&&!cell)return false;
+ if(cell){const[b,ci]=cell.dataset.cell.split('|').map(Number),g=boxOf(b),m=compOf(b,ci),own={r:m.r,c:m.c,h:m.h,w:m.w};
+  if(st.mergeAt===null||st.mergeAt===undefined){st.mergeAt=ci;st.mergePick=own}
+  else{st.mergePick=cover(b,st.mergeAt,compOf(b,ci).cells[compOf(b,ci).cells.length-1]);st.mergeAt=null}
+  renderMap();const again=$('mapout').querySelector(`[data-cell="${b}|${ci}"]`);if(again)again.focus({preventScroll:true});return true}
+ const[what,bs]=bar.dataset.merge.split('|'),b=+bs,g=boxOf(b),p=st.mergePick;
+ if(what==='start'){st.mergeBox=b}else if(what==='done'){st.mergeBox=null}
+ else if(p){const keep=(g.merges||[]).filter(m=>!within(p,m));if(what==='join')keep.push([p.r,p.c,p.h,p.w]);
+  // Each box keeps its own merges, even when several share a shape.
+  st.boxes[b-1]={cols:g.cols,rows:g.rows,per:g.per,...(keep.length?{merges:keep}:{})};
+  st.editLoc=null;st.editVals=null;saveColl();renderThreads();renderMatch();if($('bplanout').innerHTML)renderPlan(false)}
+ st.mergePick=null;st.mergeAt=null;renderMap();return true}
+$('mapout').addEventListener('click',e=>{if(mergeClick(e))e.stopImmediatePropagation()});
+$('mapout').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.cell){e.preventDefault();e.target.click()}});
 function planOrder(mode){
  const o=st.coll.map(k=>{const[b,c]=k.split('|'),f=find(b,c);return f?{k,i:0,b:f.b,c:f.c,h:f.h,hs:hsl(f.h),refs:f.refs,fam:family(f.h)}:null}).filter(Boolean);
  const nk=x=>x.b==='dmc'?x.c:((x.refs&&x.refs[0])||x.c);
  if(mode==='rainbow')return o.sort(sorters.colour);
  if(mode==='brand-num')return o.sort(sorters.brand);
  return o.sort((a,b)=>FAM.indexOf(a.fam)-FAM.indexOf(b.fam)||natCmp(nk(a),nk(b))||BRK.indexOf(a.b)-BRK.indexOf(b.b))}
-const effPer=b=>Math.max(1,boxOf(b).per-st.spare),cpbOf=b=>{const g=boxOf(b);return g.cols*g.rows};
+const effPer=b=>Math.max(1,boxOf(b).per-st.spare),boxComps=comps;
+const area=m=>`grid-area:${m.r+1} / ${m.c+1} / span ${m.h} / span ${m.w}`;
 function describeBoxes(){return st.types.map(t=>t.n+' × '+t.cols+' across by '+t.rows+' down, '+t.per+' bobbin'+(t.per===1?'':'s')+' each').join('; ')}
-function plan(){const mode=$('bmode').value,order=planOrder(mode),split=$('bsplit').checked&&mode!=='brand-num',comps=[];let cur=null,bx=1,ci=-1;
+function plan(){const mode=$('bmode').value,order=planOrder(mode),split=$('bsplit').checked&&mode!=='brand-num',found=[],comps_=comps;let cur=null,bx=1,ci=-1;
  // Fill compartments box by box, each using that box's own grid and size. Boxes beyond the ones you have reuse the last box's shape.
- const nextComp=fam=>{ci++;if(ci>=cpbOf(bx)){bx++;ci=0}const c={fam,items:[],b:bx,ci,per:effPer(bx),label:compLabel(ci,bx)};comps.push(c);return c};
+ const nextComp=fam=>{ci++;if(ci>=comps_(bx).length){bx++;ci=0}const m=comps_(bx)[ci],slots=slotsOf(bx,m,effPer(bx));const c={fam,items:[],b:bx,ci:m.ci,slots,per:slots.length,label:compLabel(m.ci,bx)};found.push(c);return c};
  order.forEach(x=>{if(!cur||cur.items.length>=cur.per||(split&&cur.fam!==x.fam))cur=nextComp(x.fam);cur.items.push(x)});
- const boxes=comps.length?bx:0,have=st.boxes.length;return{comps,order,boxes,have,over:Math.max(0,boxes-have)}}
+ const boxes=found.length?bx:0,have=st.boxes.length;return{comps:found,order,boxes,have,over:Math.max(0,boxes-have)}}
 function renderPlan(confirm){const{comps,order,boxes,have,over}=plan();const out=$('bplanout');
  const undo=st.locUndo?'<div class="src" style="padding:8px 0 8px 10px;border-left:4px solid #007aff"><b>Layout applied.</b> <button class="mini" data-bact="undo" style="margin-left:6px">Undo layout</button></div>':'';
  if(!order.length){out.innerHTML=undo+'<div class="note" style="padding:8px 0">Add some threads first.</div>';return}
  const nm=x=>bn(x.b)+' '+x.c;let lines='';st.planOpen=st.planOpen||{};
- for(let b=1;b<=boxes;b++){const cs=comps.filter(c=>c.b===b),g=boxOf(b),cpb=g.cols*g.rows,per=effPer(b);
-  const sum=cs.map(c=>c.label+' '+c.items.length+' of '+per).join(', ');
-  const cells=Array.from({length:cpb},(_,ci)=>{const c=cs.find(x=>x.ci===ci);
-   const segs=Array.from({length:per},(_,k)=>c&&c.items[k]?(()=>{const it=c.items[k],f=find(it.b,it.c),tip=compLabel(ci,b)+' · #'+(k+1)+' · '+bn(it.b)+' '+it.c+(f&&nameOf(f)?' · '+nameOf(f):'');return`<b style="background:${it.h}" title="${esc(tip)}" data-tip="${esc(tip)}"></b>`})():'<b class="x"></b>').join('');
-   return`<div class="bxc${c?'':' e'}"><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
+ for(let b=1;b<=boxes;b++){const cs=comps.filter(c=>c.b===b),g=boxOf(b),per=effPer(b);
+  const sum=cs.map(c=>c.label+' '+c.items.length+' of '+c.per).join(', ');
+  const cells=boxComps(b).map(m=>{const ci=m.ci,c=cs.find(x=>x.ci===ci);
+   const segs=Array.from({length:m.cells.length*per},(_,k)=>c&&c.items[k]?(()=>{const it=c.items[k],f=find(it.b,it.c),tip=compLabel(ci,b)+' · #'+(k+1)+' · '+bn(it.b)+' '+it.c+(f&&nameOf(f)?' · '+nameOf(f):'');return`<b style="background:${it.h}" title="${esc(tip)}" data-tip="${esc(tip)}"></b>`})():'<b class="x"></b>').join('');
+   return`<div class="bxc${c?'':' e'}" style="${area(m)}"><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
   lines+=`<div class="hd" style="padding-left:0">Box ${b} · ${g.cols} × ${g.rows} · ${cs.reduce((a,c)=>a+c.items.length,0)} threads</div>
   <div class="bx"><div role="img" aria-label="Box ${b}, ${g.cols} compartments across and ${g.rows} down. Filled: ${esc(sum||'none')}."><div class="bxg" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${cells}</div></div><div class="bxcap" role="status" aria-live="polite">Hover over or tap a colour to see which thread it is.</div></div>
   <details class="boxd" data-pb="${b}"${st.planOpen[b]?' open':''}><summary>Compartment details (${cs.length}) <span class="chev">›</span></summary>`
@@ -424,10 +474,10 @@ function renderPlan(confirm){const{comps,order,boxes,have,over}=plan();const out
  const placed=order.filter(x=>st.loc[x.k]).length;
  const act=confirm?`<div class="src" style="border-left:4px solid #ff3b30;padding-left:10px;margin-top:8px"><b>Are you sure?</b><small>${placed?'This will overwrite the existing location data for '+placed+' thread'+(placed===1?'':'s')+' and set a new location for all '+order.length+'.':'This will set a location for all '+order.length+' thread'+(order.length===1?'':'s')+'.'} Locations you entered by hand will be replaced. You can undo straight afterwards with Undo layout. Nothing moves in your boxes until you re-file them.</small><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-negative btn-block" data-bact="yes" style="margin:0">Yes, overwrite and apply</button><button class="btn btn-outlined btn-block" data-bact="no" style="margin:0">Cancel</button></div></div>`
   :'<button class="btn btn-primary btn-block" data-bact="ask" style="margin:8px 0 0">Apply this layout…</button>';
- const free=st.boxes.reduce((a,g)=>a+g.cols*g.rows,0)-comps.length;
+ const free=st.boxes.reduce((a,g,i)=>a+boxComps(i+1).length,0)-comps.length;
  out.innerHTML=undo+`<div class="src" style="padding:10px 0"><b>${order.length} thread${order.length===1?'':'s'} use ${comps.length} compartment${comps.length===1?'':'s'} in ${boxes} box${boxes===1?'':'es'}</b><small>Your boxes: ${esc(describeBoxes())}${st.spare?` (${st.spare} left spare per compartment)`:''}. One bobbin per thread, however many skeins.</small></div>`+(over?`<div class="src" style="border-left:4px solid #ff3b30;padding:8px 0 8px 10px"><b>Won’t fit in ${have} box${have===1?'':'es'}</b><small>This layout needs ${boxes}. Untick “New compartment for each colour family”, lower Spare, or add more boxes. Boxes beyond ${have} are shown anyway, using the same shape as your last box.</small></div>`:`<div class="src" style="padding:4px 0"><small>Fits in your ${have} box${have===1?'':'es'}, with ${free} compartment${free===1?'':'s'} free.</small></div>`)+lines+act}
 function applyPlan(){const{comps}=plan();st.locUndo=JSON.parse(JSON.stringify(st.loc));st.layoutUndo=st.layout?{...st.layout}:null;st.layout={mode:$('bmode').value,split:$('bsplit').checked,auto:$('bauto').checked};syncAuto();
- comps.forEach(c=>c.items.forEach((x,i)=>{st.loc[x.k]={b:c.b,s:c.ci*boxOf(c.b).per+i+1}}));
+ comps.forEach(c=>c.items.forEach((x,i)=>{st.loc[x.k]={b:c.b,s:c.slots[i]}}));
  st.sort='loc';$('tsort').value='loc';st.boxFilter='all';st.editLoc=null;saveColl();renderThreads();renderMatch();renderPlan(false)}
 $('bplan').onclick=()=>renderPlan(false);
 const bxTip=e=>{const s=e.target.closest&&e.target.closest('[data-tip]');if(!s)return;const cap=s.closest('.bx').querySelector('.bxcap');if(cap)cap.textContent=s.dataset.tip};
@@ -438,7 +488,8 @@ $('bplanout').onclick=e=>{const a=e.target.closest('[data-bact]');if(!a)return;c
  if(v==='ask')renderPlan(true);else if(v==='no')renderPlan(false);else if(v==='yes')applyPlan();
  else if(v==='undo'){st.loc=st.locUndo||st.loc;st.locUndo=null;st.layout=st.layoutUndo;st.layoutUndo=null;syncAuto();saveColl();renderThreads();renderMatch();renderPlan(false)}};
 const tid=(i,f)=>i===0?{n:'bnbox',c:'bcols',r:'brows',p:'bper'}[f]:'bt'+i+f;
-const syncBoxes=()=>{st.boxes=st.types.flatMap(t=>Array.from({length:t.n},()=>({cols:t.cols,rows:t.rows,per:t.per})))};
+// A box keeps its merged compartments as long as its grid stays the same.
+const syncBoxes=()=>{const old=st.boxes;st.boxes=st.types.flatMap(t=>Array.from({length:t.n},()=>({cols:t.cols,rows:t.rows,per:t.per}))).map((g,i)=>{const was=old[i];return was&&was.merges&&was.cols===g.cols&&was.rows===g.rows?{...g,merges:was.merges}:g})};
 function renderTypes(){const many=st.types.length>1;
  $('btypes').innerHTML=st.types.map((t,i)=>{
   const L=(f,lab,max,val)=>`<div style="flex:1"><label style="font-size:12px;color:#6d6d72" for="${tid(i,f)}">${lab}</label><input type="number" id="${tid(i,f)}" min="1" max="${max}" value="${val}"${many?` aria-label="Box type ${i+1}: ${lab}"`:''} style="margin:0"></div>`;
@@ -500,6 +551,7 @@ window.__importCSV=text=>{try{
 $('timp').onclick=()=>{window.__importReq=Date.now();csvMsg('Choose a CSV file…',false)};
 function applyTheme(){const h=document.documentElement;if(st.theme==='light'||st.theme==='dark')h.dataset.theme=st.theme;else delete h.dataset.theme}
 $('bauto').onchange=()=>{if(st.layout){st.layout.auto=$('bauto').checked;saveColl()}};
+$('tbrand').onchange=()=>{st.addBrand=$('tbrand').value;saveColl()};
 $('theme').onchange=()=>{st.theme=$('theme').value;applyTheme();saveColl()};
 $('showde').onchange=()=>{st.showDE=$('showde').checked;saveColl();renderMatch();renderCompare();if($('ptxt').value.trim())runPattern()};
 const topBtn=$('totop'),scroller=document.querySelector('.content');
@@ -517,15 +569,24 @@ function showInList(k){const find1=()=>[...$('tres').querySelectorAll('[data-row
  clearTimeout(showInList.t);showInList.t=setTimeout(()=>row.classList.remove('flash'),4000)}
 $('tbox').onchange=()=>{st.boxFilter=$('tbox').value;renderThreads()};
 $('tsort').onchange=()=>{st.sort=$('tsort').value;saveColl();renderThreads()};
-function addThreads(text){const parts=text.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean),bad=[],fresh=[];
+let picks=[];
+function addOne(t,qn){const kk=key(t),add=qn===null?1:qn;
+ if(!st.coll.includes(kk)){st.coll.push(kk);st.dates[kk]=Date.now();st.qty[kk]=add;return[kk]}
+ st.qty[kk]=Math.min(999,(st.qty[kk]??1)+add);st.coll.splice(st.coll.indexOf(kk),1);st.coll.push(kk);st.dates[kk]=Date.now();return[]}
+/* A number sold by several brands waits here until one of the colours is tapped. */
+function renderPicks(){$('tpick').innerHTML=picks.map((p,i)=>`<div class="pickrow" role="group" aria-label="Brands with number ${esc(p.num)}"><div class="pickq">Which ${esc(p.num.toUpperCase())}?</div><div class="picks">`+
+ p.all.map((t,j)=>`<button type="button" class="pickb" data-pick="${i}|${j}"><span class="sw" style="background:${t.h}"></span><span><b>${esc(bn(t.b))} ${esc(t.c)}</b><br>${esc(t.n)}</span></button>`).join('')+'</div></div>').join('')}
+$('tpick').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;const[i,j]=b.dataset.pick.split('|').map(Number),p=picks[i];
+ picks.splice(i,1);placeAll(addOne(p.all[j],p.qty));saveColl();renderPicks();if(!picks.length&&!$('terr').dataset.bad)$('terr').style.display='none';renderThreads();keepFocus('tin')};
+function addThreads(text){picks=[];const parts=text.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean),bad=[],fresh=[];
  parts.forEach(p=>{let qn=null;p=p.replace(/\s*[x×]\s*(\d+)\s*$/i,(_,n)=>{qn=Math.min(999,+n);return''});const m=p.toLowerCase().match(/^(dmc|anchor|cosmo|madeira)?\s*(.+)$/);let t=null,why='';
-  if(m){if(m[1])t=find(m[1],m[2]);else{const all=findAll(m[2]);if(all.length>1)why=' (in several brands: write '+all.map(x=>bn(x.b).toLowerCase()+' '+m[2]).join(' or ')+')';else t=all[0]}}
+  if(m){if(m[1])t=find(m[1],m[2]);else if(st.addBrand&&find(st.addBrand,m[2]))t=find(st.addBrand,m[2]);else{const all=findAll(m[2]);if(all.length>1){picks.push({num:m[2],qty:qn,all});return}t=all[0]}}
   if(!t){bad.push(p+why);return}
-  const kk=key(t),add=qn===null?1:qn;
-  if(!st.coll.includes(kk)){st.coll.push(kk);st.dates[kk]=Date.now();st.qty[kk]=add;fresh.push(kk)}
-  else{st.qty[kk]=Math.min(999,(st.qty[kk]??1)+add);st.coll.splice(st.coll.indexOf(kk),1);st.coll.push(kk);st.dates[kk]=Date.now()}});
- placeAll(fresh);saveColl();const e=$('terr');
- if(bad.length){e.style.display='block';e.textContent='Not added: '+bad.join('; ')+'. Numbers missing from the colour data can’t be saved.'}else e.style.display='none';
+  fresh.push(...addOne(t,qn))});
+ placeAll(fresh);saveColl();const e=$('terr'),msg=[];
+ if(picks.length)msg.push((picks.length===1?picks[0].num.toUpperCase()+' is':picks.map(p=>p.num.toUpperCase()).join(', ')+' are')+' in several brands: tap the one you have.');
+ if(bad.length)msg.push('Not added: '+bad.join('; ')+'. Numbers missing from the colour data can’t be saved.');
+ e.dataset.bad=bad.length?'1':'';e.style.display=msg.length?'block':'none';e.textContent=msg.join(' ');renderPicks();
  renderThreads()}
 $('tadd').onclick=()=>{addThreads($('tin').value);$('tin').value='';keepFocus('tin')};
 $('tin').onkeydown=e=>{if(e.key==='Enter'){addThreads($('tin').value);$('tin').value='';keepFocus('tin')}};
@@ -555,7 +616,7 @@ function runPattern(keep){if(keep!==true)st.pconf=false;
   return b?{p,s:b.d<1?'same':b.d<=thr?'close':'none',best:b,alts:r.slice(1,3)}:{p,s:'none',alts:[]}});
  const by=s=>res.filter(x=>x.s===s),cnt={none:by('none').length,close:by('close').length,same:by('same').length,have:by('have').length};
  const pullT=[...new Map(res.filter(x=>x.s!=='none').map(x=>{const t=x.s==='have'?x.p:x.best.o;return[key(t),t]})).values()];
- pullT.sort((a,b)=>{const la=st.loc[key(a)],lb=st.loc[key(b)];return(la?la.b:1e9)-(lb?lb.b:1e9)||(la?la.s:0)-(lb?lb.s:0)});
+ pullT.sort((a,b)=>locOrder(st.loc[key(a)])-locOrder(st.loc[key(b)]));
  const pull=pullT.map(t=>lbl(t)+' ×'+(st.qty[key(t)]??1)+(st.loc[key(t)]?' ('+locCode(key(t))+')':''));
  st.lastBuy=[...new Set(res.filter(x=>x.s==='none').map(x=>x.sub||x.p))];const buy=st.lastBuy.map(lbl);
  const meta={have:['Exact','t-p'],same:['Same colour','t-p'],close:['Close','t-b'],none:['No close match','t-n']};
@@ -675,10 +736,10 @@ document.querySelector('.bar-tab').onclick=e=>{const a=e.target.closest('.tab-it
  items.forEach(x=>{const k=typeof x==='string'?x:x&&x.k;if(typeof k==='string'&&k.includes('|')&&!st.coll.includes(k)){st.coll.push(k);st.dates[k]=(x&&typeof x==='object'&&typeof x.t==='number')?x.t:null;st.qty[k]=(x&&typeof x==='object'&&Number.isInteger(x.q)&&x.q>=0)?Math.min(999,x.q):1;const l=x&&typeof x==='object'?x.l:null;if(l&&Number.isInteger(l.b)&&Number.isInteger(l.s)&&l.b>=1&&l.s>=1)st.loc[k]={b:l.b,s:l.s}}});
  if(sorters[S.sort])st.sort=S.sort;
  const ok=(v,lo,hi,d)=>Number.isInteger(v)&&v>=lo&&v<=hi?v:d;const okB=g=>g&&typeof g==='object'&&ok(g.cols,1,30,0)&&ok(g.rows,1,26,0)&&ok(g.per,1,50,0);
- let bl=Array.isArray(S.boxes)?S.boxes.filter(okB).slice(0,99).map(g=>({cols:g.cols,rows:g.rows,per:g.per})):[];
+ let bl=Array.isArray(S.boxes)?S.boxes.filter(okB).slice(0,99).map(g=>({cols:g.cols,rows:g.rows,per:g.per,...(Array.isArray(g.merges)&&g.merges.length?{merges:g.merges}:{})})):[];
  if(!bl.length){const c=ok(S.cols,1,30,6),r=ok(S.rows,1,26,3),pp=ok(S.per,1,50,6),n=ok(S.nbox,1,99,1);bl=Array.from({length:n},()=>({cols:c,rows:r,per:pp}))}
  st.types=[];bl.forEach(g=>{const t=st.types[st.types.length-1];if(t&&t.cols===g.cols&&t.rows===g.rows&&t.per===g.per)t.n++;else st.types.push({n:1,cols:g.cols,rows:g.rows,per:g.per})});
- syncBoxes();st.spare=ok(S.spare,0,Math.min(...st.boxes.map(g=>g.per))-1,0);st.showDE=!!S.showde;st.theme=['system','light','dark'].includes(S.theme)?S.theme:'system';st.layout=S.layout&&typeof S.layout==='object'?{mode:['fam-num','rainbow','brand-num'].includes(S.layout.mode)?S.layout.mode:'fam-num',split:!!S.layout.split,auto:S.layout.auto!==false}:null;syncAuto();applyTheme();$('theme').value=st.theme;if(S.mobile){['timp','texp'].forEach(id=>{$(id).style.display='none'});$('texpmsg').textContent='Importing and exporting CSV files works in the desktop app for now.';$('texpmsg').style.display='block'}$('showde').checked=st.showDE;renderTypes();$('bspare').value=st.spare;
+ st.boxes=bl;syncBoxes();st.spare=ok(S.spare,0,Math.min(...st.boxes.map(g=>g.per))-1,0);st.showDE=!!S.showde;st.theme=['system','light','dark'].includes(S.theme)?S.theme:'system';st.layout=S.layout&&typeof S.layout==='object'?{mode:['fam-num','rainbow','brand-num'].includes(S.layout.mode)?S.layout.mode:'fam-num',split:!!S.layout.split,auto:S.layout.auto!==false}:null;syncAuto();applyTheme();$('theme').value=st.theme;st.addBrand=['dmc','anchor','cosmo','madeira'].includes(S.addbrand)?S.addbrand:'';$('tbrand').value=st.addBrand;if(S.mobile){['timp','texp'].forEach(id=>{$(id).style.display='none'});$('texpmsg').textContent='Importing and exporting CSV files works in the desktop app for now.';$('texpmsg').style.display='block'}$('showde').checked=st.showDE;renderTypes();$('bspare').value=st.spare;
  st.patterns=(Array.isArray(S.patterns)?S.patterns:[]).filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string');$('tsort').value=st.sort;saveColl()})();
 syncBrand();setSrc(find('dmc','304'));renderThreads();renderPats();
 

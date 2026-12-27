@@ -424,7 +424,9 @@ def test_map_with_no_locations_explains_how_to_get_one(open_page):
 def test_tapping_a_colour_on_the_map_names_the_thread(open_page):
     page = open_page(placed_state())
     open_map(page)
-    page.locator("#mapout .stk b[data-tip]").first.click(force=True)
+    bar = page.locator("#mapout .stk b[data-tip]").first
+    bar.evaluate("e => e.scrollIntoView({block: 'center'})")  # clear of the tab bar, which a forced click would hit
+    bar.click(force=True)
     assert "DMC" in page.inner_text("#mapout .bxcap")
 
 

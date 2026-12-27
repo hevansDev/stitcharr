@@ -90,7 +90,7 @@ def test_the_whole_project_is_gpl3_and_says_so_everywhere():
     ui = (ROOT / "src/floss_matcher/resources/ui.html").read_text(encoding="utf-8")
     sources = ui[ui.index('id="p-sources"'):]
     assert "GNU General Public License, version 3" in sources and "Hugh Evans" in sources
-    assert "github.com/hevansDev/floss-matcher" in sources
+    assert "github.com/hevansDev/stitcharr" in sources
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "GPL-3.0" in readme and "MIT licence" not in readme.split("## Licence and credits")[1]
     assert "GPL-3.0" in (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")

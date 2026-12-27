@@ -454,7 +454,7 @@ def test_about_links_to_the_project_on_github(open_page):
     page = open_page(stash("dmc|310"))
     page.click("[data-tab=sources]")
     link = page.get_by_role("link", name="View on GitHub")
-    assert link.get_attribute("href") == "https://github.com/hevansDev/floss-matcher"
+    assert link.get_attribute("href") == "https://github.com/hevansDev/stitcharr"
     assert link.is_visible()
 
 

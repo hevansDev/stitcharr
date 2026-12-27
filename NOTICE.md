@@ -1,6 +1,6 @@
 # Notices
 
-Floss Matcher is copyright (c) 2026 Hugh Evans and is free software under the **GNU General Public License, version 3** (see `LICENSE`).
+Stitcharr is copyright (c) 2026 Hugh Evans and is free software under the **GNU General Public License, version 3** (see `LICENSE`).
 
 It bundles the following material, which keeps its own licence. All of the licences below that apply to code are compatible with distributing the whole under GPL-3.0.
 

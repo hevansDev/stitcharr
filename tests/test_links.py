@@ -13,7 +13,7 @@ SOURCES = UI[UI.index('id="p-sources"'):]
 @pytest.mark.parametrize(
     "url, external",
     [
-        ("https://github.com/hevansDev/floss-matcher", True),
+        ("https://github.com/hevansDev/stitcharr", True),
         ("http://example.com/x", True),
         ("https://ko-fi.com/hughevans", True),
         ("https://floss-matcher.invalid/", False),
@@ -35,7 +35,7 @@ def test_every_source_on_the_sources_tab_is_a_clickable_link():
     assert hrefs, "the About tab has no links"
     assert all(h.startswith("https://") for h in hrefs)
     for repo in ("HoangEditor/embroidery-floss-matcher", "ljcortesr/colorPalette", "embroidery-space/embroiderly",
-                 "tallcoleman/CosmoToRGB", "inkstitch/inkstitch", "twbs/ratchet", "hevansDev/floss-matcher"):
+                 "tallcoleman/CosmoToRGB", "inkstitch/inkstitch", "twbs/ratchet", "hevansDev/stitcharr"):
         assert f"https://github.com/{repo}" in hrefs, repo
     assert "https://beeware.org" in hrefs
 
@@ -62,7 +62,7 @@ def test_the_kofi_and_repo_links_sit_together_at_the_top_of_about(open_page):
     first = page.evaluate("[...document.querySelectorAll('#p-sources .src')][0].querySelectorAll('a').length")
     assert first == 2
     hrefs = page.evaluate("[...document.querySelector('#p-sources .src').querySelectorAll('a')].map(a => a.href)")
-    assert hrefs == ["https://github.com/hevansDev/floss-matcher", "https://ko-fi.com/hughevans"]
+    assert hrefs == ["https://github.com/hevansDev/stitcharr", "https://ko-fi.com/hughevans"]
     assert page.evaluate("document.getElementById('supportbox')") is None
     for sel in ("#kofi",):
         box = page.locator(sel).bounding_box()

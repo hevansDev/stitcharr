@@ -2,7 +2,7 @@
 requires = ["briefcase"]
 
 [tool.briefcase]
-project_name = "Floss Matcher"
+project_name = "Stitcharr"
 bundle = "io.github.flossmatcher"
 version = "0.4.0"
 url = "https://hughevans.dev"
@@ -10,8 +10,10 @@ license.file = "LICENSE"
 author = "Hugh Evans"
 author_email = "hugh.evans.dev@gmail.com"
 
+# The bundle and app name below keep the old "floss-matcher" id: changing either
+# would leave people's saved stash behind.
 [tool.briefcase.app.floss-matcher]
-formal_name = "Floss Matcher"
+formal_name = "Stitcharr"
 description = "Compare DMC and Anchor embroidery floss colours"
 sources = ["src/floss_matcher"]
 test_sources = []

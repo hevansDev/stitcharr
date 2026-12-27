@@ -2,8 +2,10 @@
 # Copyright (c) 2026 Hugh Evans
 """Save-file format. Kept free of any GUI imports so it can be tested on its own."""
 
+import shutil
+from pathlib import Path
 
-EMPTY = {"v": 2, "sort": "date-new", "items": [], "patterns": [], "cols": 6, "rows": 3, "per": 6, "spare": 0, "nbox": 1, "showde": False, "theme": "system", "layout": None,
+EMPTY = {"v": 2, "sort": "date-new", "items": [], "patterns": [], "cols": 6, "rows": 3, "per": 6, "spare": 0, "nbox": 1, "showde": False, "theme": "system", "addbrand": "", "layout": None,
          "boxes": [{"cols": 6, "rows": 3, "per": 6}]}
 
 
@@ -50,6 +52,17 @@ def normalise(data) -> dict:
             if not (isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= hi):
                 return None
             out[name] = v
+        merges = []  # [row, column, down, across] rectangles of compartments joined into one
+        for m in g.get("merges") or []:
+            if not (isinstance(m, list) and len(m) == 4 and all(isinstance(n, int) and not isinstance(n, bool) for n in m)):
+                continue
+            r, c, h, w = m
+            inside = r >= 0 and c >= 0 and h >= 1 and w >= 1 and h * w > 1 and r + h <= out["rows"] and c + w <= out["cols"]
+            clear = all(r + h <= a or a + d <= r or c + w <= b or b + e <= c for a, b, d, e in merges)
+            if inside and clear:
+                merges.append(m)
+        if merges:
+            out["merges"] = merges
         return out
 
     raw = data.get("boxes")
@@ -70,5 +83,14 @@ def normalise(data) -> dict:
     geometry = {"cols": first["cols"], "rows": first["rows"], "per": first["per"], "spare": spare,
                 "nbox": len(boxes), "boxes": boxes, "showde": bool(data.get("showde", False)),
                 "theme": data.get("theme") if data.get("theme") in ("system", "light", "dark") else "system",
+                "addbrand": data.get("addbrand") if data.get("addbrand") in ("dmc", "anchor", "cosmo", "madeira") else "",
                 "layout": layout}
     return {"v": 2, "sort": data.get("sort") or "date-new", "items": items, "patterns": patterns, **geometry}
+
+
+def adopt_old_data(data: Path) -> None:
+    """Windows names the data folder after the app, so copy across what was
+    saved under the old name. The old folder is left as it was."""
+    old = data.parent.parent / "Floss Matcher" / data.name
+    if old != data and (old / "collection.json").exists() and not (data / "collection.json").exists():
+        shutil.copytree(old, data, dirs_exist_ok=True)

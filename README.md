@@ -1,27 +1,27 @@
-# Floss Matcher
+# Stitcharr
 
 Find the closest match for any embroidery thread, keep track of the threads you own, and work out which ones you already have for a pattern.
 
-Floss Matcher is free, works without an internet connection, and keeps your list of threads on your own computer.
+Stitcharr is free, works without an internet connection, and keeps your list of threads on your own computer.
 
 ## Download
 
-Get the latest version from the **[Releases page](https://github.com/hevansDev/floss-matcher/releases/latest)**.
+Get the latest version from the **[Releases page](https://github.com/hevansDev/stitcharr/releases/latest)**.
 
 **Windows**
 1. Download the file ending in `-windows.zip`.
 2. Right-click it and choose **Extract All**.
-3. Open the new folder and double-click **Floss Matcher.exe**. Keep the folder together.
+3. Open the new folder and double-click **Stitcharr.exe**. Keep the folder together.
 4. If Windows says it "protected your PC", choose **More info**, then **Run anyway**. This happens because the app isn't signed with a paid certificate.
 
 **Mac**
 1. Download the file ending in `-macOS.dmg` and open it.
-2. Drag **Floss Matcher** into your Applications folder.
+2. Drag **Stitcharr** into your Applications folder.
 3. The first time, right-click the app and choose **Open**, then **Open** again. This is because the app isn't signed with a paid Apple certificate.
 
 ## Know where every thread is
 
-Most stash apps tell you what you own. Floss Matcher also tells you **where it is**, so you stop hunting through boxes.
+Most stash apps tell you what you own. Stitcharr also tells you **where it is**, so you stop hunting through boxes.
 
 Tell the app how many bobbin boxes you have and how each one is divided (for example, 6 compartments across and 3 down), and it works out a place for every thread. It keeps each colour family together, puts Anchor, Cosmo and Madeira shades beside their DMC equivalents, and can leave room in every compartment for threads you buy later. You see a picture of each box before you commit, and one tap sets the location of every thread, after asking you to confirm. Made a mistake? **Undo** puts everything back.
 
@@ -73,12 +73,12 @@ Tap the **?** buttons for short explanations.
 
 ## Support
 
-Floss Matcher is free with no adverts. If it saves you time, you can [leave a tip on Ko-fi](https://ko-fi.com/hughevans). It is optional and unlocks nothing.
+Stitcharr is free with no adverts. If it saves you time, you can [leave a tip on Ko-fi](https://ko-fi.com/hughevans). It is optional and unlocks nothing.
 
 ## Licence and credits
 
-Floss Matcher is free software, released under the **GNU General Public License, version 3** (GPL-3.0). You can use it, share it and change it, and anyone you pass it on to gets the same rights. See [LICENSE](LICENSE).
+Stitcharr is free software, released under the **GNU General Public License, version 3** (GPL-3.0). You can use it, share it and change it, and anyone you pass it on to gets the same rights. See [LICENSE](LICENSE).
 
-Some bundled colour data and tools have their own licences, and two data sources have no declared licence. [NOTICE.md](NOTICE.md) and the **About** tab in the app list every one and credit its author. Floss Matcher is not affiliated with DMC, Anchor, Cosmo or Madeira, and those names belong to their owners.
+Some bundled colour data and tools have their own licences, and two data sources have no declared licence. [NOTICE.md](NOTICE.md) and the **About** tab in the app list every one and credit its author. Stitcharr is not affiliated with DMC, Anchor, Cosmo or Madeira, and those names belong to their owners.
 
 Want to help or build it yourself? See [CONTRIBUTING.md](CONTRIBUTING.md).

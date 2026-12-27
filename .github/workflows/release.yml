@@ -40,7 +40,7 @@ jobs:
           set -e
           f=$(ls ${{ matrix.pattern }} | head -n 1)
           mkdir -p out
-          cp "$f" "out/FlossMatcher-${{ matrix.suffix }}"
+          cp "$f" "out/Stitcharr-${{ matrix.suffix }}"
       - uses: actions/upload-artifact@v4
         with:
           name: floss-matcher-${{ matrix.platform }}
@@ -62,7 +62,7 @@ jobs:
         run: |
           set -e
           cd out
-          mv FlossMatcher-windows.zip "FlossMatcher-${TAG}-windows.zip"
-          mv FlossMatcher-macOS.dmg "FlossMatcher-${TAG}-macOS.dmg"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Floss Matcher ${TAG}" \
+          mv Stitcharr-windows.zip "Stitcharr-${TAG}-windows.zip"
+          mv Stitcharr-macOS.dmg "Stitcharr-${TAG}-macOS.dmg"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Stitcharr ${TAG}" \
             --generate-notes ./*

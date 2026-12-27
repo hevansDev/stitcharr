@@ -14,10 +14,10 @@ from floss_matcher import android_picker, library
 from floss_matcher.links import opens_in_browser
 from floss_matcher.page import build_page
 from floss_matcher.pdf_import import PdfImportError
-from floss_matcher.store import EMPTY, normalise
+from floss_matcher.store import EMPTY, adopt_old_data, normalise
 
 
-class FlossMatcher(toga.App):
+class Stitcharr(toga.App):
     @property
     def collection_file(self) -> Path:
         return Path(self.paths.data) / "collection.json"
@@ -61,6 +61,7 @@ class FlossMatcher(toga.App):
         return True
 
     def startup(self):
+        adopt_old_data(Path(self.paths.data))
         self.saved = self.load_collection()
         self.view = toga.WebView(style=Pack(flex=1), on_navigation_starting=self.on_nav)
         self.view.set_content("https://floss-matcher.invalid/", build_page(dict(self.saved, library=library.list_patterns(self.pattern_root)), mobile=toga.platform.current_platform in ("android", "iOS")))
@@ -180,4 +181,4 @@ class FlossMatcher(toga.App):
 
 
 def main():
-    return FlossMatcher()
+    return Stitcharr()

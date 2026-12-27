@@ -1,4 +1,4 @@
-# Contributing to Floss Matcher
+# Contributing to Stitcharr
 
 Notes for people who want to run, change or build the app. If you only want to use it, see the [README](README.md).
 
