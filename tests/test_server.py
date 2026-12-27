@@ -18,6 +18,9 @@ pytest.importorskip("psycopg_pool")
 pytest.importorskip("httpx")
 sys.path.insert(0, str(Path(__file__).parents[1] / "server"))
 
+from fastapi import Request  # noqa: E402
+from fastapi.responses import RedirectResponse  # noqa: E402
+from fastapi.routing import APIRoute  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from floss_matcher import sync  # noqa: E402
@@ -337,7 +340,14 @@ def live(server, tmp_path):
     pool = empty(url)
     port = free_port()
     address = f"http://127.0.0.1:{port}"
-    web = uvicorn.Server(uvicorn.Config(make_app(url, tmp_path / "data", public_url=address), port=port, log_level="error"))
+    providers = {"github": {**FAKE["github"], "authorize": f"{address}/fake-provider"}}
+    app = create_app(url, tmp_path / "data", secure_cookie=False, providers=providers, identify=who, public_url=address)
+
+    def fake_provider(request: Request, redirect_uri: str, state: str):
+        return RedirectResponse(f"{redirect_uri}?code={request.cookies['person']}&state={state}", 303)
+
+    app.router.routes.insert(0, APIRoute("/fake-provider", fake_provider))
+    web = uvicorn.Server(uvicorn.Config(app, port=port, log_level="error"))
     thread = threading.Thread(target=web.run, daemon=True)
     thread.start()
     while not web.started:
@@ -380,18 +390,17 @@ def httpx_client(address):
     return httpx.Client(base_url=address, headers={"X-Stitcharr": "1"})
 
 
+def as_person(page, address, name):
+    """Who the stand-in provider will say is signing in, in this browser."""
+    page.context.add_cookies([{"name": "person", "value": name, "url": address}])
+
+
 def visit(browser, address, errors):
     context = browser.new_context()
     page = context.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("dialog", lambda d: d.accept("please" if d.type == "prompt" else None))
 
-    def provider(route):
-        query = parse_qs(urlparse(route.request.url).query)
-        back = f"{query['redirect_uri'][0]}?code={page.person}&state={query['state'][0]}"
-        route.fulfill(status=200, content_type="text/html", body=f"<script>location.replace({json.dumps(back)})</script>")
-
-    page.route("https://fake.example/**", provider)
     page.goto(address)
     return page
 
@@ -403,7 +412,7 @@ def add_thread(page, text):
 
 
 def join(page, name):
-    page.person = name
+    as_person(page, page.url, name)
     page.click("[data-tab=sources]")
     page.click("[data-acct=signin]")
     page.wait_for_selector(f"text=Signed in as {name}", state="attached")
@@ -474,7 +483,7 @@ def test_in_a_browser(live, browser, tmp_path):
     ann.click("#frinvite")
     ann.wait_for_selector("#frlink", state="visible")
     cat = visit(browser, address, errors)
-    cat.person = "cat"
+    as_person(cat, address, "cat")
     cat.goto(ann.input_value("#frlink"))
     cat.click("text=Continue with GitHub")
     cat.click("#ok")
