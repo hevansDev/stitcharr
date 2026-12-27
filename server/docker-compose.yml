@@ -1,0 +1,22 @@
+# cp .env.example .env, set POSTGRES_PASSWORD, then: docker compose up -d --build
+name: stitcharr
+services:
+  app:
+    build: {context: .., dockerfile: server/Dockerfile}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://stitcharr:${POSTGRES_PASSWORD}@db:5432/stitcharr
+    volumes: ["files:/data"]
+    ports: ["127.0.0.1:8087:8000"]  # this machine only; the tunnel provides the outside address and HTTPS
+    depends_on: {db: {condition: service_healthy}}
+    mem_limit: 700m
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stitcharr
+      POSTGRES_DB: stitcharr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U stitcharr"], interval: 10s, retries: 10}
+volumes: {db: {}, files: {}}

@@ -1,0 +1,7 @@
+*
+!server/requirements.txt
+!server/stitcharr_server
+!src/floss_matcher
+!LICENSE
+!NOTICE.md
+**/__pycache__
