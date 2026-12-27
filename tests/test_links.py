@@ -58,7 +58,7 @@ def test_links_are_safe_and_every_one_goes_through_the_browser_rule():
 
 def test_the_kofi_and_repo_links_sit_together_at_the_top_of_about(open_page):
     page = open_page()
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=account]")
     first = page.evaluate("[...document.querySelectorAll('#p-sources .src')][0].querySelectorAll('a').length")
     assert first == 2
     hrefs = page.evaluate("[...document.querySelector('#p-sources .src').querySelectorAll('a')].map(a => a.href)")
@@ -71,7 +71,7 @@ def test_the_kofi_and_repo_links_sit_together_at_the_top_of_about(open_page):
 
 def test_links_stand_out_from_the_text_around_them(open_page):
     page = open_page()
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=account]")
     link = page.locator("#p-sources .src a").first
     style = link.evaluate("e => { const s = getComputedStyle(e); return [s.textDecorationLine, s.color] }")
     assert "underline" in style[0]

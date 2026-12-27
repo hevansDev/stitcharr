@@ -21,6 +21,6 @@ def test_tapping_a_photo_offers_the_closest_threads_and_fills_the_box(open_page)
     assert page.locator("[data-ph]").count() == 8
     page.click("[data-ph='dmc|666']")
     assert page.input_value("#tin") == "dmc 310, dmc 666"
-    for box in ("#ptxt", "#cin", "#code", "#ownn"):
+    for box in ("#ptxt", "#code", "#ownn"):
         assert page.locator(box + " + button.photo").count() == 1, box
     assert not page.errors

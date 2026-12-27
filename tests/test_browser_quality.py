@@ -6,7 +6,7 @@ import pytest
 
 from conftest import DATA, stash
 
-TABS = ["match", "threads", "pattern", "palettes", "compare", "settings", "sources"]
+TABS = ["match", "threads", "pattern", "palettes", "account"]
 WIDTHS = [320, 375, 1280]
 
 
@@ -29,9 +29,6 @@ def fill_every_screen(page):
     page.click("[data-tab=palettes]")
     page.fill("#ptxt", "dmc 310, dmc 321, dmc 3799, dmc 3866, anchor 19, dmc 99999")
     page.click("#pgo")
-    page.click("[data-tab=compare]")
-    page.fill("#cin", "#b02040, dmc 321, anchor 19, cosmo 351, nonsense")
-    page.click("#cadd")
     page.wait_for_timeout(150)
 
 
@@ -157,7 +154,7 @@ def test_the_page_can_be_zoomed(page):
 def test_the_screens_and_regions_are_labelled_for_screen_readers(open_page):
     page = open_page(busy_state())
     assert page.get_attribute("[role=tablist]", "aria-label")
-    assert page.locator("[role=tab]").count() == 7
+    assert page.locator("[role=tab]").count() == 5
     assert page.locator("[role=main], main").count() >= 1
     assert page.locator("[role=tab][aria-selected=true]").count() == 1
 
@@ -282,7 +279,7 @@ def test_the_hex_field_has_a_pop_up_colour_picker_that_stays_in_step(open_page):
 # ---- wording -------------------------------------------------------------------------------
 
 # DMC and Madeira shade names are the makers' own words ("Pewter Gray"), so lists of threads are not scanned.
-SHADE_LISTS = "#res, #tres, #cres, #pres, #bplanout, #tgt1, #tgt2, #codes"
+SHADE_LISTS = "#res, #tres, #pres, #bplanout, #tgt1, #codes"
 BANNED = ["color", "colors", "organize", "favorite", "center", "My threads", "my threads", "charted", "either company", "this Mac", "Close means"]
 
 
@@ -306,7 +303,7 @@ def test_the_scoring_number_is_hidden_until_asked_for(open_page):
     page.fill("#code", "321")
     page.dispatch_event("#code", "input")
     assert "ΔE" not in page.inner_text("#res")
-    page.click("[data-tab=settings]")
+    page.click("[data-tab=account]")
     page.check("#showde")
     page.click("[data-tab=match]")
     assert "ΔE" in page.inner_text("#res")
@@ -441,10 +438,10 @@ def long_placed_state(n=40):
     return state, keys
 
 
-def test_tabs_are_called_search_my_stash_patterns_palettes_compare_settings_and_about(open_page):
+def test_tabs_are_called_search_my_stash_patterns_palettes_and_account(open_page):
     page = open_page(stash("dmc|310"))
     labels = page.eval_on_selector_all(".tab-label", "els => els.map(e => e.textContent.trim())")
-    assert labels == ["Search", "My stash", "Patterns", "Palettes", "Compare", "Settings", "About"]
+    assert labels == ["Search", "My stash", "Patterns", "Palettes", "Account"]
     for tab, title in zip(TABS, labels):
         page.click(f"[data-tab={tab}]")
         assert page.inner_text("#ttl").strip() == title
@@ -452,7 +449,7 @@ def test_tabs_are_called_search_my_stash_patterns_palettes_compare_settings_and_
 
 def test_about_links_to_the_project_on_github(open_page):
     page = open_page(stash("dmc|310"))
-    page.click("[data-tab=sources]")
+    page.click("[data-tab=account]")
     link = page.get_by_role("link", name="View on GitHub")
     assert link.get_attribute("href") == "https://github.com/hevansDev/stitcharr"
     assert link.is_visible()
@@ -528,7 +525,7 @@ def _is_dark(rgb):
 
 def test_appearance_and_delta_e_are_on_the_settings_tab(open_page):
     page = open_page()
-    page.click("[data-tab=settings]")
+    page.click("[data-tab=account]")
     assert page.is_visible("#p-settings #theme") and page.is_visible("#p-settings #showde")
     assert page.locator("#theme").bounding_box()["height"] >= 44
     assert page.eval_on_selector_all("#theme option", "o => o.map(x => x.value)") == ["system", "light", "dark"]
@@ -542,12 +539,12 @@ def test_system_follows_the_device_light_and_dark(open_page):
 
 def test_choosing_dark_overrides_a_light_device_and_light_overrides_a_dark_one(open_page):
     page = open_page(scheme="light")
-    page.click("[data-tab=settings]")
+    page.click("[data-tab=account]")
     page.select_option("#theme", "dark")
     assert _is_dark(_bg(page))
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     dark = open_page(scheme="dark")
-    dark.click("[data-tab=settings]")
+    dark.click("[data-tab=account]")
     dark.select_option("#theme", "light")
     assert not _is_dark(_bg(dark))
     dark.select_option("#theme", "system")
@@ -557,19 +554,19 @@ def test_choosing_dark_overrides_a_light_device_and_light_overrides_a_dark_one(o
 
 def test_the_chosen_appearance_is_saved_and_restored(open_page):
     page = open_page(scheme="light")
-    page.click("[data-tab=settings]")
+    page.click("[data-tab=account]")
     page.select_option("#theme", "dark")
     state = json.loads(page.evaluate("window.__collJSON"))
     assert state["theme"] == "dark"
     again = open_page(state, scheme="light")
     assert _is_dark(_bg(again))
-    again.click("[data-tab=settings]")
+    again.click("[data-tab=account]")
     assert again.input_value("#theme") == "dark"
 
 
 def test_every_screen_is_readable_when_dark_is_forced_on_a_light_device(open_page):
     page = open_page({"v": 2, "items": [], "theme": "dark"}, scheme="light")
-    for tab in ("match", "threads", "pattern", "palettes", "compare", "settings", "sources"):
+    for tab in ("match", "threads", "pattern", "palettes", "account"):
         page.click(f"[data-tab={tab}]")
         assert _is_dark(page.evaluate("getComputedStyle(document.querySelector('.content')).backgroundColor")), tab
     low = page.evaluate(CONTRAST_JS)
@@ -580,7 +577,7 @@ def test_every_screen_is_readable_when_dark_is_forced_on_a_light_device(open_pag
 # --- search and entry boxes: left-aligned, and the cursor stays put ----------------------
 
 BOXES = [("match", "#code"), ("match", "#hexin"), ("threads", "#tfind"), ("threads", "#tin"),
-         ("palettes", "#ptxt"), ("compare", "#cin")]
+         ("palettes", "#ptxt")]
 
 
 @pytest.mark.parametrize("tab,sel", BOXES)
@@ -592,8 +589,7 @@ def test_text_in_every_search_and_entry_box_starts_on_the_left(open_page, tab, s
 
 
 @pytest.mark.parametrize("tab,sel,text", [("match", "#code", "321"), ("match", "#hexin", "#336699"),
-                                          ("threads", "#tfind", "310"), ("threads", "#tin", "dmc 444"),
-                                          ("compare", "#cin", "dmc 321")])
+                                          ("threads", "#tfind", "310"), ("threads", "#tin", "dmc 444")])
 def test_the_cursor_stays_in_the_box_after_pressing_enter(open_page, tab, sel, text):
     page = open_page(stash("dmc|310"))
     page.click(f"[data-tab={tab}]")
@@ -605,7 +601,6 @@ def test_the_cursor_stays_in_the_box_after_pressing_enter(open_page, tab, sel, t
 
 
 @pytest.mark.parametrize("tab,sel,button,text", [("threads", "#tin", "#tadd", "dmc 444"),
-                                                 ("compare", "#cin", "#cadd", "dmc 321"),
                                                  ("palettes", "#ptxt", "#pgo", "dmc 310, dmc 321")])
 def test_the_cursor_returns_to_the_box_after_clicking_its_button(open_page, tab, sel, button, text):
     page = open_page(stash("dmc|310"))

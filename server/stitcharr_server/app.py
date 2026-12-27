@@ -43,7 +43,7 @@ MAX_STATE, MAX_PDF, MAX_PROGRESS, MAX_PATTERNS = 1_000_000, 30_000_000, 2_000_00
 COOKIE = "stitcharr"
 MAX_PICTURE = 100_000
 EVENTS = {"visit", "signin", "pdf"} | {"tab:" + t for t in (
-    "match", "threads", "pattern", "palettes", "compare", "friends", "settings", "sources")}
+    "match", "threads", "pattern", "palettes", "friends", "account")}
 MAX_SHADES = 5000  # how many different own-colour entries are kept, so nobody can fill the disk
 MAX_EXPORT = 25 * 1024 * 1024
 MAX_FEEDBACK = 2000  # messages kept, so nobody can fill the disk

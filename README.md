@@ -44,7 +44,6 @@ Once your threads have places, the **Palettes** screen lists what to pull from y
 <td align="center" width="33%"><img src="docs/screenshots/pattern.png" alt="Palettes screen: 5 exact, 2 close and 3 no close match, a pull list in box order and flagged threads with the nearest thread you own" width="240"><br><b>Palettes</b><br><sub>What you have, what will do, and what to buy</sub></td>
 </tr>
 <tr>
-<td align="center" width="33%"><img src="docs/screenshots/compare.png" alt="Compare screen: several colours ranked from closest to furthest against DMC 321" width="240"><br><b>Compare</b><br><sub>Rank several colours against one target</sub></td>
 <td align="center" width="33%"><img src="docs/screenshots/sources.png" alt="About screen crediting the colour data and tools used" width="240"><br><b>About</b><br><sub>Where every colour comes from</sub></td>
 <td></td>
 </tr>
@@ -59,7 +58,6 @@ Once your threads have places, the **Palettes** screen lists what to pull from y
 - **Boxes:** tell the app how many bobbin boxes you have and how they are divided. It suggests where each thread should go, shows a picture of each box, and can fill in every thread's location after asking you to confirm.
 - **Patterns:** add a chart from a PDF and follow it on screen: mark off stitches, pick a thread to light up its squares, and see how many are left. From a pattern you can open its palette and choose substitutes from your stash, which the pattern then uses. Charts drawn with text symbols get their grid automatically; for others you set the grid by hand. Scanned charts have no thread key to read.
 - **Palettes:** lists of threads, made by hand or automatically when you add a pattern, each shown as a strip of colour. Check one against your stash to see what you own, what will do instead and what to buy.
-- **Compare:** type several colours at once, such as `#b02040, dmc 321, anchor 19`, and see which is closest to your target.
 - **About:** links to the project on GitHub and to support it on Ko-fi, the Light, Dark or same-as-your-device setting, an option to show the technical ΔE scores, then where every colour comes from and the licence.
 
 Tap the **?** buttons for short explanations.
@@ -67,7 +65,7 @@ Tap the **?** buttons for short explanations.
 ## Good to know
 
 - **Colours on screen are only a guide.** Screens differ, and dye lots vary. Hold the real skeins together before you buy or substitute.
-- **Anchor, Cosmo and Madeira shades are from published data, not measured by us.** Thread numbers that aren't in the data can't be looked up, but you can still compare them by typing their hex colour.
+- **Anchor, Cosmo and Madeira shades are from published data, not measured by us.** Thread numbers that aren't in the data can't be looked up, but you can still search by typing their hex colour.
 - **Your stash is saved automatically** on your computer. Use **Export** on the My stash tab now and then for a backup copy.
 - **An account is optional.** Without one, the apps upload nothing; the website sends a PDF chart to the server only to read it, and counts anonymous usage and the colours you give your own threads (you can turn that off on its Settings tab). If you sign in (on the About tab, with Google or GitHub), your stash, palettes and box layout sync through stitcharr.com, where you can also add friends and see which threads they have. See [the server notes](server/README.md) for what others can see.
 

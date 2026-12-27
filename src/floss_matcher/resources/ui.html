@@ -11,9 +11,7 @@
  <a class="tab-item" data-tab="threads" role="tab" tabindex="0" aria-controls="p-threads" aria-selected="false"><span class="icon icon-star"></span><span class="tab-label">My stash</span></a>
  <a class="tab-item" data-tab="pattern" role="tab" tabindex="0" aria-controls="p-pattern" aria-selected="false"><span class="icon icon-pages"></span><span class="tab-label">Patterns</span></a>
  <a class="tab-item" data-tab="palettes" role="tab" tabindex="0" aria-controls="p-palettes" aria-selected="false"><span class="icon icon-bars"></span><span class="tab-label">Palettes</span></a>
- <a class="tab-item" data-tab="compare" role="tab" tabindex="0" aria-controls="p-compare" aria-selected="false"><span class="icon icon-list"></span><span class="tab-label">Compare</span></a>
- <a class="tab-item" data-tab="settings" role="tab" tabindex="0" aria-controls="p-settings" aria-selected="false"><span class="icon icon-gear"></span><span class="tab-label">Settings</span></a>
- <a class="tab-item" data-tab="sources" role="tab" tabindex="0" aria-controls="p-sources" aria-selected="false"><span class="icon icon-info"></span><span class="tab-label">About</span></a>
+ <a class="tab-item" data-tab="account" role="tab" tabindex="0" aria-controls="p-account" aria-selected="false"><span class="icon icon-gear"></span><span class="tab-label">Account</span></a>
 </nav>
 <button type="button" class="totop" id="totop" hidden aria-label="Back to top">↑ Top</button>
 <div class="content" role="main">
@@ -29,7 +27,7 @@
  <div class="sel"><div><select id="show"><option value="both">All brands</option><option value="dmc">DMC only</option><option value="anchor">Anchor only</option><option value="cosmo">Cosmo only</option><option value="madeira">Madeira only</option><option value="mine">My stash only</option></select></div>
   <div><select id="n"><option>12</option><option selected>24</option><option>48</option><option>96</option><option value="9999">All</option></select></div></div>
  <div class="hd hh">Closest matches <button class="helpq" aria-expanded="false" aria-controls="h-match" aria-label="Help: how matches are shown"><span>?</span></button></div>
- <div class="helptxt" id="h-match" hidden>Each match shows two swatches side by side, your target on the left and the match on the right, with a word describing how close they are. The closer the two halves look, the better the match. Tap a row to search from that thread, ☆ to add it to your stash, and + to add it to Compare. Anchor, Cosmo and Madeira colours come from published colour cards, so always check against the real skein.</div>
+ <div class="helptxt" id="h-match" hidden>Each match shows two swatches side by side, your target on the left and the match on the right, with a word describing how close they are. The closer the two halves look, the better the match. Tap a row to search from that thread, ☆ to add it to your stash. Anchor, Cosmo and Madeira colours come from published colour cards, so always check against the real skein.</div>
  <div id="res"></div>
 </div>
 
@@ -133,28 +131,15 @@
  <div id="pats"></div>
 </div>
 
-<div class="page" id="p-compare" role="tabpanel">
- <div class="tgt" id="tgt2"></div>
- <div class="hd hh">Add colours to compare <button class="helpq" aria-expanded="false" aria-controls="h-cmp" aria-label="Help: comparing colours"><span>?</span></button></div>
- <div class="helptxt" id="h-cmp" hidden>Add several at once by separating them with commas, for example #b02040, dmc 321, anchor 19. They are listed with the closest to your target colour first.</div>
- <div class="pad" style="background:#fff;padding-bottom:4px">
-  <input type="text" id="cin" placeholder="#b02040, dmc 321, anchor 19" autocomplete="off">
-  <div style="display:flex;gap:8px"><button class="btn btn-primary btn-block" id="cadd" style="margin:0">Add</button>
-  <button class="btn btn-negative btn-outlined btn-block" id="cclr" style="margin:0">Clear all</button></div>
-  <div class="err" id="cerr" style="display:none;padding-left:0"></div>
-</div>
- <div class="hd" id="chd" style="display:none">Closest first</div>
- <div id="cres"></div>
-</div>
-
-<div class="page" id="p-settings" role="tabpanel">
- <div class="hd" id="accthd" hidden>Account</div>
+<div class="page" id="p-account" role="tabpanel">
+ <div class="hd" id="accthd" hidden>Sync between your devices</div>
  <div class="src" id="acct" hidden></div>
+<div id="p-settings">
  <div class="hd">Display</div>
  <div class="src"><label for="theme" style="display:block;font-size:16px;color:#111;margin:0 0 6px"><b style="display:inline">Appearance</b></label><select id="theme" style="width:100%;min-height:44px;font-size:16px"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
   <label style="display:flex;gap:10px;align-items:center;margin:14px 0 0;font-size:16px;color:#111;min-height:44px"><input type="checkbox" id="showde" style="margin:0"> Show ΔE numbers next to each match</label></div>
 </div>
-<div class="page" id="p-sources" role="tabpanel">
+<div id="p-sources">
  <div class="hd">About</div>
  <div class="src"><b>Stitcharr</b><small style="word-break:normal;overflow-wrap:break-word">Find the closest thread to any colour, keep track of your stash and see where everything lives in your boxes. Free software, made by Hugh Evans.</small>
   <div class="mrow" style="margin-top:10px"><a class="btn btn-outlined" href="https://github.com/hevansDev/stitcharr" rel="noopener" style="text-decoration:underline">View on GitHub</a><a class="btn btn-outlined" id="kofi" href="https://ko-fi.com/hughevans" rel="noopener" style="text-decoration:underline">Support on Ko-fi</a></div>
@@ -205,7 +190,7 @@
  <div class="hd">Method</div>
  <div class="src"><b>How matches are scored</b>
   Every match is given a score called ΔE (“delta E”): the smaller it is, the closer the two colours look. The app shows your target and each match as two swatches side by side, with a word instead of a number: identical, near match, very close, close, similar or different.
-  <small>Tick “Show ΔE numbers” under Display on the Settings tab if you want the raw scores.</small></div>
+  <small>Tick “Show ΔE numbers” under Display on the Account tab if you want the raw scores.</small></div>
  <div class="src"><b>CIEDE2000 colour difference (ΔE)</b>
   Sharma, Wu and Dalal, “The CIEDE2000 Color-Difference Formula”, Color Research and Application 30(1), 2005. Colours are converted from sRGB to CIE Lab using D65.
   <small>Lower ΔE is closer. Under about 3 is hard to tell apart side by side.</small></div>
@@ -216,6 +201,7 @@
  <div class="src"><b>BeeWare Toga and Briefcase</b>
   Native app shell and packaging, BSD 3-Clause licence. Not copied into this app’s source.
   <small><a href="https://beeware.org" rel="noopener">beeware.org</a></small></div>
+</div>
 </div>
 
 </div>
@@ -262,7 +248,7 @@ const strip0=s=>String(s).trim().toLowerCase().replace(/^0+(?=\d)/,'');
 const findAll=c=>BRK.map(b=>find(b,c)).filter(Boolean);
 const brandsOf=(ts)=>ts.map(t=>bn(t.b).toLowerCase()).join(', ');
 
-const st={brand:'dmc',hex:'#a10c39',src:null,cands:[],coll:[],dates:{},sort:'date-new',patterns:[],qty:{},pconf:false,pundo:null,loc:{},types:[{n:1,cols:6,rows:3,per:6}],boxes:[{cols:6,rows:3,per:6}],spare:0,editLoc:null,editVals:null,locErr:'',locUndo:null,layout:null,layoutUndo:null,boxFilter:'all',custom:[]};
+const st={brand:'dmc',hex:'#a10c39',src:null,coll:[],dates:{},sort:'date-new',patterns:[],qty:{},pconf:false,pundo:null,loc:{},types:[{n:1,cols:6,rows:3,per:6}],boxes:[{cols:6,rows:3,per:6}],spare:0,editLoc:null,editVals:null,locErr:'',locUndo:null,layout:null,layoutUndo:null,boxFilter:'all',custom:[]};
 const key=t=>t.b+'|'+t.c;
 window.__collJSON='[]';
 /* The person's own colours and names. They replace what the library says about a number, or add one it lacks. */
@@ -300,27 +286,9 @@ function renderMatch(){
   return`<div class="row" data-b="${x.t.b}" data-c="${esc(x.t.c)}"><span class="rank">${i+1}</span>${pair(x.t.h,bn(x.t.b)+" "+x.t.c)}
   <div class="t" role="button" tabindex="0" aria-label="Find matches for ${bn(x.t.b)} ${esc(x.t.c)}${x.t.n?', '+esc(x.t.n):''}"><b>${bn(x.t.b)} ${esc(x.t.c)}</b><small>${esc(x.t.n)}</small>${locSmall(key(x.t))}</div>
   <div class="r">${deTxt(x.d,1)}<span class="tag ${c}">${l}</span></div>
-  <div class="acts"><button class="mini" data-own="${esc(key(x.t))}" aria-label="In my stash: ${st.coll.includes(key(x.t))?'yes':'no'}. Toggle ${bn(x.t.b)} ${esc(x.t.c)}" aria-pressed="${st.coll.includes(key(x.t))}">${st.coll.includes(key(x.t))?'★':'☆'}</button><button class="mini" data-add="${x.t.b}|${esc(x.t.c)}" aria-label="Add ${bn(x.t.b)} ${esc(x.t.c)} to compare">+</button></div></div>`}).join('')+(list.length?'':'<div class="note">No threads here yet. Add some on the My stash tab, or tap ☆ next to a result.</div>')}
+  <div class="acts"><button class="mini" data-own="${esc(key(x.t))}" aria-label="In my stash: ${st.coll.includes(key(x.t))?'yes':'no'}. Toggle ${bn(x.t.b)} ${esc(x.t.c)}" aria-pressed="${st.coll.includes(key(x.t))}">${st.coll.includes(key(x.t))?'★':'☆'}</button></div></div>`}).join('')+(list.length?'':'<div class="note">No threads here yet. Add some on the My stash tab, or tap ☆ next to a result.</div>')}
 
-function renderCompare(){
- $('tgt2').innerHTML=tgtHtml();
- const srcLab=lab(st.hex);
- const rows=st.cands.map((c,i)=>({c,i,d:dE(srcLab,lab(c.h))})).sort((a,b)=>a.d-b.d);
- $('chd').style.display=rows.length?'block':'none';
- $('cres').innerHTML=rows.length?rows.map((x,k)=>{const[l,t]=tag(x.d),pct=Math.max(4,Math.min(100,100-x.d*4));
-  return`<div class="row"><span class="rank">${k+1}</span>${pair(x.c.h,x.c.label)}
-  <div class="t"><b>${esc(x.c.label)}${k===0&&rows.length>1?' — closest':''}</b><small>${esc(x.c.n)}</small><div class="bar-d"><i style="width:${pct}%"></i></div></div>
-  <div class="r">${deTxt(x.d,2)}<span class="tag ${t}">${l}</span></div>
-  <button class="mini" data-del="${x.i}" aria-label="Remove ${esc(x.c.label)} from compare">×</button></div>`}).join('')
- :'<div class="note">Nothing to compare yet. Add a few colours above, or tap + next to a result on the Search tab.</div>'}
-
-function addCands(text){const parts=text.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean),bad=[];
- parts.forEach(p=>{const c=parseOne(p);if(!c){bad.push(p);return}
-  if(!st.cands.some(x=>x.label===c.label))st.cands.push(c)});
- const e=$('cerr');if(bad.length){e.style.display='block';e.textContent='Not found: '+bad.join(', ')+'. That number isn’t in the colour data, so enter its hex instead.'}else e.style.display='none';
- renderCompare()}
-
-function setSrc(t){st.src=t;st.hex=t.h;st.brand=t.b;$('code').value=t.c;$('hexin').value='';syncBrand();renderMatch();renderCompare()}
+function setSrc(t){st.src=t;st.hex=t.h;st.brand=t.b;$('code').value=t.c;$('hexin').value='';syncBrand();renderMatch()}
 function syncBrand(){document.querySelectorAll('#brand .control-item').forEach(a=>{a.classList.toggle('active',a.dataset.b===st.brand);a.setAttribute('aria-pressed',a.dataset.b===st.brand?'true':'false')});
  $('codes').innerHTML=T.filter(t=>t.b===st.brand).map(t=>`<option value="${esc(t.c)}">${esc(t.n)}</option>`).join('')}
 
@@ -434,7 +402,7 @@ function renderMap(){const det=$('mapmenu');if(!det)return;const tq=($('tfind').
  const nBox=Math.max(st.boxes.length,...placed.map(k=>st.loc[k].b));let html=empty;
  if(tq){html+='<div class="src" style="padding:6px 0">'+(hits.length?'<b>'+hits.length+' placed match'+(hits.length===1?'':'es')+'</b>'+hits.slice(0,12).map(k=>{const[b,c]=k.split('|'),f=find(b,c);return'<small>'+esc(bn(b)+' '+c+(f&&nameOf(f)?' · '+nameOf(f):'')+' · '+locText(k))+'</small>'}).join('')+(hits.length>12?'<small>…and '+(hits.length-12)+' more</small>':''):'<b>None of the threads matching “'+esc(tq)+'” has a location</b>')+(unplaced.length?'<small>'+unplaced.length+' matching thread'+(unplaced.length===1?' has':'s have')+' no location yet.</small>':'')+'</div>'}
  for(let b=1;b<=nBox;b++){const g=boxOf(b),n=placed.filter(k=>st.loc[k].b===b).length,per=g.per;
-  const merging=st.mergeBox===b&&b<=st.boxes.length,pick=merging?st.mergePick:null;
+  const merging=mergingAt(b,'map'),pick=merging?st.mergePick:null;
   const cells=comps(b).map(m=>{const ci=m.ci;let any=false,hitC=false;
    const segs=slotsOf(b,m).map((sl,p)=>{const k=occ[b+'|'+sl];if(!k)return'<b class="x"></b>';any=true;
     const[bb,cc]=k.split('|'),f=find(bb,cc),h=mapMatch(k,tq);if(h)hitC=true;
@@ -443,7 +411,7 @@ function renderMap(){const det=$('mapmenu');if(!det)return;const tq=($('tfind').
    const inPick=pick&&m.r>=pick.r&&m.r<pick.r+pick.h&&m.c>=pick.c&&m.c<pick.c+pick.w;
    const press=merging?` role="button" tabindex="0" data-cell="${b}|${ci}" aria-pressed="${!!inPick}" aria-label="Compartment ${compLabel(ci,b)}${m.cells.length>1?', merged':''}"`:'';
    return`<div class="bxc${any?'':' e'}${hitC?' hit':''}${inPick?' pick':''}" style="${area(m)}"${press}><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
-  html+=`<div class="hd" style="padding-left:0">Box ${b} · ${g.cols} × ${g.rows} · ${n} thread${n===1?'':'s'}</div><div class="bx">${b<=st.boxes.length?mergeBar(b):''}<div role="${merging?'group':'img'}" aria-label="Box ${b}, ${g.cols} compartments across and ${g.rows} down, ${n} thread${n===1?'':'s'} filed."><div class="bxg${merging?' merging':''}" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${cells}</div></div><div class="bxcap" role="status" aria-live="polite">Hover over or tap a colour to see which thread it is.</div></div>`}
+  html+=`<div class="hd" style="padding-left:0">Box ${b} · ${g.cols} × ${g.rows} · ${n} thread${n===1?'':'s'}</div><div class="bx">${b<=st.boxes.length?mergeBar(b,'map'):''}<div role="${merging?'group':'img'}" aria-label="Box ${b}, ${g.cols} compartments across and ${g.rows} down, ${n} thread${n===1?'':'s'} filed."><div class="bxg${merging?' merging':''}" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${cells}</div></div><div class="bxcap" role="status" aria-live="polite">Hover over or tap a colour to see which thread it is.</div></div>`}
  out.innerHTML=html}
 // Tap two corners to choose a rectangle; it grows to take in any merged compartment it touches.
 function cover(b,a,z){const g=boxOf(b),at=ci=>[Math.floor(ci/g.cols),ci%g.cols];
@@ -452,29 +420,32 @@ function cover(b,a,z){const g=boxOf(b),at=ci=>[Math.floor(ci/g.cols),ci%g.cols];
    if(r<r1||c<c1||r+h-1>r2||c+w-1>c2){r1=Math.min(r1,r);c1=Math.min(c1,c);r2=Math.max(r2,r+h-1);c2=Math.max(c2,c+w-1);grew=true}}}
  return{r:r1,c:c1,h:r2-r1+1,w:c2-c1+1}}
 const within=(p,[r,c,h,w])=>r>=p.r&&c>=p.c&&r+h<=p.r+p.h&&c+w<=p.c+p.w;
-function mergeBar(b){
- if(st.mergeBox!==b)return`<div class="mergebar"><button class="mini wide" data-merge="start|${b}">Merge compartments</button><button class="mini wide" data-merge="copy|${b}"${st.boxes.length<99?'':' disabled'}>Add a copy of this box</button></div>`;
+const mergingAt=(b,where)=>st.mergeBox===b&&st.mergeWhere===where&&b<=st.boxes.length;
+function mergeBar(b,where){
+ if(!mergingAt(b,where))return`<div class="mergebar"><button class="mini wide" data-merge="start|${b}">Merge compartments</button><button class="mini wide" data-merge="copy|${b}"${st.boxes.length<99?'':' disabled'}>Add a copy of this box</button></div>`;
  const p=st.mergePick,g=boxOf(b),inside=p?(g.merges||[]).filter(m=>within(p,m)):[];
  const whole=inside.length===1&&p.r===inside[0][0]&&p.c===inside[0][1]&&p.h===inside[0][2]&&p.w===inside[0][3];
  const name=p?compLabel(p.r*g.cols+p.c,b)+(p.h*p.w>1?' to '+compLabel((p.r+p.h-1)*g.cols+p.c+p.w-1,b):''):'';
  const say=!p?'Tap one corner of the area to merge, then the opposite corner.':whole?name+' is one merged compartment.':p.h*p.w>1?name+' selected: '+p.h*p.w*g.per+' bobbins together.':name+' selected. Now tap the opposite corner.';
  return`<div class="mergebar"><div class="note" role="status" style="padding:0 0 6px">${esc(say)}</div><button class="mini wide" data-merge="join|${b}"${p&&p.h*p.w>1&&!whole?'':' disabled'}>Merge</button><button class="mini wide" data-merge="split|${b}"${inside.length?'':' disabled'}>Split</button><button class="mini wide" data-merge="done|${b}">Done</button></div>`}
 function mergeClick(e){
+ const out=e.currentTarget,where=out.id==='mapout'?'map':'plan';
  const bar=e.target.closest('[data-merge]'),cell=e.target.closest('[data-cell]');if(!bar&&!cell)return false;
  if(cell){const[b,ci]=cell.dataset.cell.split('|').map(Number),g=boxOf(b),m=compOf(b,ci),own={r:m.r,c:m.c,h:m.h,w:m.w};
   if(st.mergeAt===null||st.mergeAt===undefined){st.mergeAt=ci;st.mergePick=own}
   else{st.mergePick=cover(b,st.mergeAt,compOf(b,ci).cells[compOf(b,ci).cells.length-1]);st.mergeAt=null}
-  renderMap();const again=$('mapout').querySelector(`[data-cell="${b}|${ci}"]`);if(again)again.focus({preventScroll:true});return true}
+  renderMap();if($('bplanout').innerHTML)renderPlan(false);const again=out.querySelector(`[data-cell="${b}|${ci}"]`);if(again)again.focus({preventScroll:true});return true}
  const[what,bs]=bar.dataset.merge.split('|'),b=+bs,g=boxOf(b),p=st.mergePick;
  if(what==='copy'){if(st.boxes.length<99){st.boxes.push(JSON.parse(JSON.stringify(g)));st.types=typesOf(st.boxes);renderTypes();saveColl();renderThreads();renderMatch();if($('bplanout').innerHTML)renderPlan(false)}}
- else if(what==='start'){st.mergeBox=b}else if(what==='done'){st.mergeBox=null}
+ else if(what==='start'){st.mergeBox=b;st.mergeWhere=where}else if(what==='done'){st.mergeBox=null}
  else if(p){const keep=(g.merges||[]).filter(m=>!within(p,m));if(what==='join')keep.push([p.r,p.c,p.h,p.w]);
   // Each box keeps its own merges, even when several share a shape.
   st.boxes[b-1]={cols:g.cols,rows:g.rows,per:g.per,...(keep.length?{merges:keep}:{})};
   st.editLoc=null;st.editVals=null;saveColl();renderThreads();renderMatch();if($('bplanout').innerHTML)renderPlan(false)}
- st.mergePick=null;st.mergeAt=null;renderMap();return true}
+ st.mergePick=null;st.mergeAt=null;renderMap();if($('bplanout').innerHTML)renderPlan(false);return true}
 $('mapout').addEventListener('click',e=>{if(mergeClick(e))e.stopImmediatePropagation()});
-$('mapout').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.cell){e.preventDefault();e.target.click()}});
+$('bplanout').addEventListener('click',mergeClick);
+for(const id of['mapout','bplanout'])$(id).addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.cell){e.preventDefault();e.target.click()}});
 function planOrder(mode){
  const o=st.coll.map(k=>{const[b,c]=k.split('|'),f=find(b,c);return f?{k,i:0,b:f.b,c:f.c,h:f.h,multi:f.multi,hs:hsl(f.h),refs:f.refs,fam:family(f.h)}:null}).filter(Boolean);
  const nk=x=>x.b==='dmc'?x.c:((x.refs&&x.refs[0])||x.c);
@@ -494,12 +465,14 @@ function renderPlan(confirm){const{comps,order,boxes,have,over}=plan();const out
  if(!order.length){out.innerHTML=undo+'<div class="note" style="padding:8px 0">Add some threads first.</div>';return}
  const nm=x=>bn(x.b)+' '+x.c;let lines='';st.planOpen=st.planOpen||{};
  for(let b=1;b<=boxes;b++){const cs=comps.filter(c=>c.b===b),g=boxOf(b),per=effPer(b);
-  const sum=cs.map(c=>c.label+' '+c.items.length+' of '+c.per).join(', ');
+  const sum=cs.map(c=>c.label+' '+c.items.length+' of '+c.per).join(', '),merging=mergingAt(b,'plan');
   const cells=boxComps(b).map(m=>{const ci=m.ci,c=cs.find(x=>x.ci===ci);
    const segs=Array.from({length:m.cells.length*per},(_,k)=>c&&c.items[k]?(()=>{const it=c.items[k],f=find(it.b,it.c),tip=compLabel(ci,b)+' · #'+(k+1)+' · '+bn(it.b)+' '+it.c+(f&&nameOf(f)?' · '+nameOf(f):'');return`<b style="background:${it.h}" title="${esc(tip)}" data-tip="${esc(tip)}"></b>`})():'<b class="x"></b>').join('');
-   return`<div class="bxc${c?'':' e'}" style="${area(m)}"><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
+   const pick=merging&&st.mergePick,inPick=pick&&m.r>=pick.r&&m.r<pick.r+pick.h&&m.c>=pick.c&&m.c<pick.c+pick.w;
+   const press=merging?` role="button" tabindex="0" data-cell="${b}|${ci}" aria-pressed="${!!inPick}" aria-label="Compartment ${compLabel(ci,b)}${m.cells.length>1?', merged':''}"`:'';
+   return`<div class="bxc${c?'':' e'}${inPick?' pick':''}" style="${area(m)}"${press}><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
   lines+=`<div class="hd" style="padding-left:0">Box ${b} · ${g.cols} × ${g.rows} · ${cs.reduce((a,c)=>a+c.items.length,0)} threads</div>
-  <div class="bx"><div role="img" aria-label="Box ${b}, ${g.cols} compartments across and ${g.rows} down. Filled: ${esc(sum||'none')}."><div class="bxg" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${cells}</div></div><div class="bxcap" role="status" aria-live="polite">Hover over or tap a colour to see which thread it is.</div></div>
+  <div class="bx">${b<=st.boxes.length?mergeBar(b,'plan'):''}<div role="${merging?'group':'img'}" aria-label="Box ${b}, ${g.cols} compartments across and ${g.rows} down. Filled: ${esc(sum||'none')}."><div class="bxg${merging?' merging':''}" style="grid-template-columns:repeat(${g.cols},minmax(0,1fr))">${cells}</div></div><div class="bxcap" role="status" aria-live="polite">Hover over or tap a colour to see which thread it is.</div></div>
   <details class="boxd" data-pb="${b}"${st.planOpen[b]?' open':''}><summary>Compartment details (${cs.length}) <span class="chev">›</span></summary>`
   +cs.map(c=>{const f=[...new Set(c.items.map(x=>x.fam))];
    return`<div class="src" style="padding:6px 15px"><b>${c.label} · ${c.items.length} of ${c.per}</b><small>${esc(f.length>1?f[0]+' → '+f[f.length-1]:f[0])} · ${esc(nm(c.items[0]))}${c.items.length>1?' … '+esc(nm(c.items[c.items.length-1])):''}</small></div>`}).join('')+'</details>'}
@@ -587,7 +560,7 @@ function applyTheme(){const h=document.documentElement;if(st.theme==='light'||st
 $('bauto').onchange=()=>{if(st.layout){st.layout.auto=$('bauto').checked;saveColl()}};
 $('tbrand').onchange=()=>{st.addBrand=$('tbrand').value;saveColl()};
 $('theme').onchange=()=>{st.theme=$('theme').value;applyTheme();saveColl()};
-$('showde').onchange=()=>{st.showDE=$('showde').checked;saveColl();renderMatch();renderCompare();if($('ptxt').value.trim())runPattern()};
+$('showde').onchange=()=>{st.showDE=$('showde').checked;saveColl();renderMatch();if($('ptxt').value.trim())runPattern()};
 const topBtn=$('totop'),scroller=document.querySelector('.content');
 scroller.addEventListener('scroll',()=>{topBtn.hidden=scroller.scrollTop<400},{passive:true});
 topBtn.onclick=()=>{scroller.scrollTo({top:0,behavior:calm()?'auto':'smooth'});topBtn.hidden=true};
@@ -747,21 +720,14 @@ $('brand').onclick=e=>{const b=e.target.dataset.b;if(!b)return;st.brand=b;syncBr
 $('code').oninput=()=>{const v=$('code').value.trim(),t=find(st.brand,v);if(t)setSrc(t);$('cmsg').textContent=v&&!t&&/^\d+$/.test(v.replace(/^0+/,''))&&v.length>=2?bn(st.brand)+' '+v+' isn’t in the colour data. Enter its hex below instead.':''};
 // Enter in a search box runs the search and keeps the cursor there, so you can keep typing.
 function keepFocus(id){const e=$(id);if(e)e.focus({preventScroll:true})}
-[['code','search'],['hexin','search'],['tfind','search'],['tin','enter'],['cin','enter']].forEach(([id,h])=>$(id).setAttribute('enterkeyhint',h));
+[['code','search'],['hexin','search'],['tfind','search'],['tin','enter']].forEach(([id,h])=>$(id).setAttribute('enterkeyhint',h));
 ['code','hexin','tfind'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if($(id).oninput)$(id).oninput({target:$(id)});keepFocus(id)}));
 $('hexpick').oninput=e=>{$('hexin').value=e.target.value;$('hexin').dispatchEvent(new Event('input'))};
-$('hexin').oninput=e=>{const h=parseHex(e.target.value);if(!h)return;st.hex=h;st.src=null;$('code').value='';renderMatch();renderCompare()};
+$('hexin').oninput=e=>{const h=parseHex(e.target.value);if(!h)return;st.hex=h;st.src=null;$('code').value='';renderMatch()};
 $('show').onchange=renderMatch;$('n').onchange=renderMatch;
 $('res').onclick=e=>{const o=e.target.closest('[data-own]');
  if(o){toggleOwn(o.dataset.own);o.textContent=st.coll.includes(o.dataset.own)?'★':'☆';return}
- const a=e.target.closest('[data-add]');
- if(a){const[b,c]=a.dataset.add.split('|'),t=find(b,c);if(t&&!st.cands.some(x=>x.label===bn(t.b)+' '+t.c)){st.cands.push({h:t.h,label:bn(t.b)+' '+t.c,n:t.n});renderCompare()}
-  a.textContent='✓';return}
  const r=e.target.closest('.row');if(r)setSrc(find(r.dataset.b,r.dataset.c))};
-$('cadd').onclick=()=>{addCands($('cin').value);$('cin').value='';keepFocus('cin')};
-$('cin').onkeydown=e=>{if(e.key==='Enter'){addCands($('cin').value);$('cin').value='';keepFocus('cin')}};
-$('cclr').onclick=()=>{st.cands=[];$('cerr').style.display='none';renderCompare()};
-$('cres').onclick=e=>{const d=e.target.closest('[data-del]');if(d){st.cands.splice(+d.dataset.del,1);renderCompare()}};
 document.querySelector('.bar-tab').onclick=e=>{const a=e.target.closest('.tab-item');if(!a)return;
  document.querySelectorAll('.tab-item').forEach(x=>{x.classList.toggle('active',x===a);x.setAttribute('aria-selected',x===a?'true':'false')});
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+a.dataset.tab));
@@ -778,7 +744,7 @@ function loadState(S){st.custom=cleanCustom(S.custom);applyCustom();const items=
 const ownColour=v=>{const i=document.createElement('input');i.type='color';i.value=v;i.setAttribute('aria-label','Colour '+($('owncols').children.length+1));i.style.cssText='width:56px;height:44px;padding:2px';$('owncols').appendChild(i);$('ownmore').hidden=$('owncols').children.length>=4};
 function ownForm(c){const t=c&&c.b?c:null;$('ownb').value=t?t.b:$('ownb').value;$('ownn').value=t?t.c:'';const mine=t&&st.custom.find(x=>x.k===key(t));$('ownname').value=mine?mine.name:'';$('owncols').textContent='';(mine?mine.colours:t&&Array.isArray(t.multi)?t.multi:[t&&!t.multi?t.h:'#888888']).forEach(ownColour)}
 function renderOwn(){$('ownlist').innerHTML=st.custom.map(c=>{const[b,n]=c.k.split('|'),t=find(b,n);return`<div class="row"><div class="sw" style="background:${bg(t)}"></div><div class="t"><b>${esc(bn(b)+' '+t.c)}</b><small>${esc(c.name||'Your own thread')}</small></div><button type="button" class="mini" data-own="${esc(c.k)}">Edit</button><button type="button" class="mini" data-unown="${esc(c.k)}">Remove</button></div>`}).join('')}
-function setCustom(list){st.custom=list;applyCustom();saveColl();renderOwn();renderThreads();renderPats();renderMatch();renderCompare()}
+function setCustom(list){st.custom=list;applyCustom();saveColl();renderOwn();renderThreads();renderPats();renderMatch()}
 $('ownmore').onclick=()=>ownColour('#888888');
 $('ownform').onsubmit=e=>{e.preventDefault();const b=$('ownb').value,num=$('ownn').value.trim().toLowerCase(),err=$('ownerr');
  if(!/^[a-z0-9]{1,12}$/.test(num)){err.style.display='block';err.textContent='Type the thread number, letters and digits only.';return}
@@ -799,7 +765,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="ph" aria-labelledby="p
  <label class="note" for="phbrand" style="display:block;padding:4px 0">Brand</label><select id="phbrand"><option value="">All brands</option>${BRK.map(b=>`<option value="${b}">${BR[b]}</option>`).join('')}</select>
  <div id="phout" role="status"></div><button type="button" class="btn btn-outlined btn-block" id="phclose">Close</button></dialog>`);
 let phFor=null,phHex=null;
-const PHOTO_INPUTS='#tin,#ptxt,#cin,#code,#frq,#ownn,input[data-subnum]';
+const PHOTO_INPUTS='#tin,#ptxt,#code,#frq,#ownn,input[data-subnum]';
 function photoButtons(){document.querySelectorAll(PHOTO_INPUTS).forEach(i=>{if(i.dataset.photo)return;i.dataset.photo='1';
  if((window.__STATE__||{}).mobile)return;  // the phone apps can't open a picture yet
  const b=document.createElement('button');b.type='button';b.className='mini wide photo';b.textContent='From a photo';b.onclick=()=>{phFor=i;$('phout').textContent='';$('ph').showModal()};i.after(b)})}
@@ -820,10 +786,10 @@ $('phcv').onclick=e=>{const cv=$('phcv'),r=cv.getBoundingClientRect(),x=(e.clien
 $('phbrand').onchange=phShow;
 $('phclose').onclick=()=>$('ph').close();
 $('phout').onclick=e=>{const a=e.target.closest('[data-ph]');if(!a)return;const[b,c]=a.dataset.ph.split('|'),i=phFor,text=b+' '+c;
- if(i.id==='ownn'){$('ownb').value=b;i.value=c}else i.value=['tin','ptxt','cin'].includes(i.id)&&i.value.trim()?i.value.trim().replace(/,$/,'')+', '+text:text;
+ if(i.id==='ownn'){$('ownb').value=b;i.value=c}else i.value=['tin','ptxt'].includes(i.id)&&i.value.trim()?i.value.trim().replace(/,$/,'')+', '+text:text;
  i.dispatchEvent(new Event('input',{bubbles:true}));$('ph').close();i.focus()};
 /* Sync hands back a merged stash. It goes in only if nothing was changed while it was away. */
-window.__applyState=(S,expect)=>{if(expect!==undefined&&window.__collJSON!==expect)return false;loadState(S);renderThreads();renderPats();renderMatch();renderCompare();return true};
+window.__applyState=(S,expect)=>{if(expect!==undefined&&window.__collJSON!==expect)return false;loadState(S);renderThreads();renderPats();renderMatch();return true};
 /* The account panel. The app, or the website, says who is signed in and does what the buttons ask. */
 window.__account=a=>{const e=$('acct'),b=(act,text,extra='')=>`<button type="button" class="mini" data-acct="${act}" ${extra}>${text}</button>`;$('accthd').hidden=e.hidden=false;
  const where=a.web?'in this browser':'on this device';
@@ -837,9 +803,9 @@ syncBrand();setSrc(find('dmc','304'));renderThreads();renderPats();
 /* accessibility bootstrap */
 (function(){
  document.querySelectorAll('label:not([for])').forEach(l=>{if(l.querySelector('input,select,textarea'))return;const c=l.nextElementSibling;if(c&&c.matches('input,select,textarea')){if(!c.id)c.id='f'+Math.random().toString(36).slice(2,8);l.htmlFor=c.id}});
- const names={code:'Thread number to match',hexin:'Or a hex colour to match',show:'Which brands to show',n:'How many results',tin:'Threads to add, for example dmc 310, anchor 403',pname:'Palette name',ptxt:'Palette threads',cin:'Colours to compare',bmode:'Layout order',bsplit:'New compartment for each colour family'};
+ const names={code:'Thread number to match',hexin:'Or a hex colour to match',show:'Which brands to show',n:'How many results',tin:'Threads to add, for example dmc 310, anchor 403',pname:'Palette name',ptxt:'Palette threads',bmode:'Layout order',bsplit:'New compartment for each colour family'};
  Object.keys(names).forEach(id=>{const e=document.getElementById(id);if(e&&!e.getAttribute('aria-label')&&!document.querySelector('label[for="'+id+'"]'))e.setAttribute('aria-label',names[id])});
- ['cmsg','cerr'].forEach(id=>{const e=document.getElementById(id);if(e)e.setAttribute('role','alert')});
+ ['cmsg'].forEach(id=>{const e=document.getElementById(id);if(e)e.setAttribute('role','alert')});
  const bp=document.getElementById('bplanout');if(bp){bp.setAttribute('role','status');bp.setAttribute('aria-live','polite')}
  const tag=()=>document.querySelectorAll('.hd:not([role])').forEach(h=>{h.setAttribute('role','heading');h.setAttribute('aria-level','2')});
  tag();new MutationObserver(tag).observe(document.body,{childList:true,subtree:true});

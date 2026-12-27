@@ -223,23 +223,6 @@ def test_removing_a_patterns_threads_takes_only_those_and_undo_brings_them_back(
     assert saved(page)["items"] == before
 
 
-def test_compare_ranks_closest_first_and_reports_what_it_could_not_read(open_page):
-    page = open_page()
-    page.click("[data-tab=match]")
-    page.fill("#code", "321")
-    page.dispatch_event("#code", "input")
-    page.click("[data-tab=compare]")
-    page.fill("#cin", "#b02040, dmc 321, anchor 19, dmc 3801, nonsense")
-    page.click("#cadd")
-    page.wait_for_timeout(120)
-    labels = page.evaluate("[...document.querySelectorAll('#cres .row .t b')].map(b => b.textContent)")
-    assert labels[0].startswith("DMC 321") and "closest" in labels[0]
-    ds = page.evaluate("st.cands.map(c => dE(lab(st.hex), lab(c.h))).sort((a, b) => a - b)")
-    shown = page.evaluate("[...document.querySelectorAll('#cres .row .tag')].length")
-    assert shown == 4 and ds == sorted(ds)
-    assert "nonsense" in page.inner_text("#cerr")
-
-
 # --- boxes of different shapes -------------------------------------------------
 
 MIXED = [{"cols": 3, "rows": 2, "per": 4}, {"cols": 2, "rows": 2, "per": 3}]

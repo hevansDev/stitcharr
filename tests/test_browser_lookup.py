@@ -58,7 +58,7 @@ def test_a_number_in_only_one_brand_needs_no_prefix(page):
     assert [i["k"] for i in saved(page)] == ["dmc|3865"]
 
 
-def test_compare_and_match_accept_the_same_forms(page):
+def test_thread_numbers_and_hex_codes_are_accepted_in_one_box(page):
     for text, label in [("dmc 310", "DMC 310"), ("anchor 0403", "Anchor 403"), ("madeira 101", "Madeira 0101"), ("#B02040", "#B02040"), ("b02040", "#B02040")]:
         got = page.evaluate("t => parseOne(t)", text)
         assert (got and got["label"]) == label, text

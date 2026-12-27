@@ -477,7 +477,7 @@ def add_thread(page, text):
 
 def join(page, name):
     as_person(page, page.url, name)
-    page.click("[data-tab=settings]")
+    page.click("[data-tab=account]")
     page.click("[data-acct=signin]")
     page.wait_for_selector(f"text=Signed in as {name}", state="attached")
     page.wait_for_selector("text=Synced at", state="attached")
@@ -488,6 +488,9 @@ def test_in_a_browser(live, browser, tmp_path):
     errors = []
     ann, bob = visit(browser, address, errors), visit(browser, address, errors)
 
+    bob.click("[data-tab=friends]")
+    bob.click("#frjoin")
+    assert bob.is_visible("[data-acct=signin] >> nth=0"), "the Friends tab's Sign in leads to the sign-in buttons"
     add_thread(bob, "dmc 310 x2")
     bob.wait_for_timeout(600)
     bob.reload()
@@ -523,7 +526,7 @@ def test_in_a_browser(live, browser, tmp_path):
     assert "310" in elsewhere.inner_text("#tres")
     add_thread(elsewhere, "dmc 666")
     elsewhere.wait_for_timeout(2500)
-    bob.click("[data-tab=settings]")
+    bob.click("[data-tab=account]")
     bob.click("[data-acct=sync]")
     bob.wait_for_selector("#tres >> text=666", state="attached")  # the site's policy forbids eval
 
@@ -544,7 +547,7 @@ def test_in_a_browser(live, browser, tmp_path):
     assert "bob’s stash · 2 threads, 3 skeins" in ann.text_content("#frstash")
     ann.screenshot(path=str(tmp_path / "theirs.png"))
 
-    bob.click("[data-tab=settings]")
+    bob.click("[data-tab=account]")
     bob.screenshot(path=str(tmp_path / "me.png"))  # any real picture will do
     with bob.expect_file_chooser() as chooser:
         bob.click("#frpic")
@@ -582,7 +585,7 @@ def test_in_a_browser(live, browser, tmp_path):
     ann.click("[data-tab=friends]")
     ann.wait_for_selector("#frreq >> text=Not in your stash")
     bob.click("#cback")
-    bob.click("[data-tab=settings]")
+    bob.click("[data-tab=account]")
     bob.uncheck("#setsuggest")
     bob.set_viewport_size({"width": 360, "height": 740})
     bob.screenshot(path=str(tmp_path / "settings.png"), full_page=True)
@@ -590,7 +593,7 @@ def test_in_a_browser(live, browser, tmp_path):
     bob.fill("#setuser", "bobby")
     bob.press("#setuser", "Enter")
     bob.wait_for_selector("#setuser[value=bobby]", state="attached")
-    bob.click("[data-tab=settings]")
+    bob.click("[data-tab=account]")
     bob.click("[data-acct=signout]")
     bob.wait_for_selector("text=No account needed", state="attached")
     bob.click("[data-tab=threads]")

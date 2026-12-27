@@ -13,7 +13,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .row .t small{display:block;color:#8f8f94;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .r{text-align:right;font-size:13px;min-width:74px}
 .row .rank{width:20px;color:#8f8f94;font-size:13px}
-.bar-d{height:4px;background:#e5e5ea;margin-top:3px}.bar-d i{display:block;height:100%;background:#4cd964}
 .mini{border:1px solid #007aff;color:#007aff;background:#fff;padding:2px 9px;font-size:15px;line-height:20px}
 .mini:active{background:#007aff;color:#fff}
 .hd{padding:14px 15px 5px;font-size:12px;text-transform:uppercase;color:#6d6d72}
@@ -197,7 +196,6 @@ input[type=color]{width:44px;min-width:44px;height:44px;flex:none;margin:0;paddi
  html:not([data-theme]) input[type=text],html:not([data-theme]) input[type=search],html:not([data-theme]) input[type=number],html:not([data-theme]) textarea,html:not([data-theme]) select{color:#f2f2f7!important;border-color:#48484a!important}
  html:not([data-theme]) ::placeholder{color:#a1a1a6!important;opacity:1}
  html:not([data-theme]) input[type=color]{background:#1c1c1e!important;border-color:#6aa8ff!important}
- html:not([data-theme]) .bar-d{background:#3a3a3c}
  /* swatches and the box pictures */
  html:not([data-theme]) .sw,html:not([data-theme]) .sw.pair,html:not([data-theme]) .pair{border-color:rgba(255,255,255,.45)}
  html:not([data-theme]) .pair i+i{border-left-color:rgba(255,255,255,.45)}
@@ -252,7 +250,6 @@ input[type=color]{width:44px;min-width:44px;height:44px;flex:none;margin:0;paddi
  html[data-theme="dark"] input[type=text],html[data-theme="dark"] input[type=search],html[data-theme="dark"] input[type=number],html[data-theme="dark"] textarea,html[data-theme="dark"] select{color:#f2f2f7!important;border-color:#48484a!important}
  html[data-theme="dark"] ::placeholder{color:#a1a1a6!important;opacity:1}
  html[data-theme="dark"] input[type=color]{background:#1c1c1e!important;border-color:#6aa8ff!important}
- html[data-theme="dark"] .bar-d{background:#3a3a3c}
  /* swatches and the box pictures */
  html[data-theme="dark"] .sw,html[data-theme="dark"] .sw.pair,html[data-theme="dark"] .pair{border-color:rgba(255,255,255,.45)}
  html[data-theme="dark"] .pair i+i{border-left-color:rgba(255,255,255,.45)}

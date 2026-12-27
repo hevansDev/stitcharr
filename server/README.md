@@ -44,7 +44,7 @@ apps. Patterns and stitching progress stay where they were added.
 ## What people can see
 
 Anyone signed in can see the usernames and pictures of people active in the last
-30 days, as suggested friends. The Settings tab turns that off, and can also hide
+30 days, as suggested friends. The Account tab turns that off, and can also hide
 a stash from friends. Friends, added by request or by a single-use invite
 link, also see each other's thread numbers and skein counts. Box locations,
 palettes, patterns and progress stay with their owner. Whoever runs the server
@@ -58,7 +58,7 @@ from each address.
 The website counts visits, screens opened and PDF imports by day, and keeps the
 number, name and colours of threads people add themselves. No account, cookie or
 address is stored with any of it. It's on unless someone turns it off on the
-Settings tab, or their browser asks not to be tracked. The apps send none.
+Account tab, or their browser asks not to be tracked. The apps send none.
 
     docker compose -p stitcharr exec app python -m stitcharr_server.admin telemetry
 

@@ -243,9 +243,9 @@ async function shrink(file) {
   canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 160, 160);
   return new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
 }
-document.querySelector('[data-tab=settings]').insertAdjacentHTML('beforebegin',
+document.querySelector('[data-tab=account]').insertAdjacentHTML('beforebegin',
   '<a class="tab-item" data-tab="friends" role="tab" tabindex="0" aria-controls="p-friends" aria-selected="false"><span class="icon icon-person"></span><span class="tab-label">Friends</span><span class="fr-badge" id="frbadge" hidden></span></a>');
-el('p-settings').insertAdjacentHTML('beforebegin', `<div class="page" id="p-friends" role="tabpanel">` + (user ? `
+el('p-account').insertAdjacentHTML('beforebegin', `<div class="page" id="p-friends" role="tabpanel">` + (user ? `
  <div id="frerr" class="err" role="alert" hidden></div>
  <div id="frreq"></div>
  <div class="hd">Who has a thread?</div>
@@ -265,8 +265,8 @@ el('p-settings').insertAdjacentHTML('beforebegin', `<div class="page" id="p-frie
  <div class="note">Your username is <b>${esc(user)}</b>. Friends see which threads you have and how many skeins, never your boxes or patterns.</div>`
  : `<div class="note">Friends need an account, so there’s somewhere to find each other. Everything else works without one.</div>
  <div class="pad"><button class="btn btn-primary btn-block" id="frjoin">Sign in</button></div>`) + `</div>`);
-// Who you are and what others see, above the settings every copy of Stitcharr has.
-if (user) el('p-settings').insertAdjacentHTML('afterbegin', `
+// Who you are and what others see, under the sign-in and sync controls every copy of Stitcharr has.
+if (user) el('p-settings').insertAdjacentHTML('beforebegin', `
  <div id="seterr" class="err" role="alert" hidden></div>
  <div class="hd">Profile</div>
  <div class="row">${face(user)}<div class="t"><b>Picture</b><small>Shown to anyone signed in.</small></div><button class="mini" id="frpic">Choose</button><button class="mini" id="frnopic">Remove</button></div>
@@ -530,9 +530,9 @@ el('fbform').onsubmit = async e => {
 (async () => {
   try {
     if (user) { friends(); await bringGuest(); due = 0; }
-    else { el('frjoin').onclick = () => document.querySelector('[data-tab=sources]').click(); window.__library(await guestList()); }
+    else { el('frjoin').onclick = () => { document.querySelector('[data-tab=account]').click(); }; window.__library(await guestList()); }
   } catch (e) { banner(e.message); }
-  if (location.search.includes('signin=failed')) { note = 'Sign-in didn’t finish. Try again.'; showAccount(); }
+  if (location.search.includes('signin=failed')) { note = 'Sign-in didn’t finish. Try again.'; showAccount(); document.querySelector('[data-tab=account]').click(); }
   setInterval(tick, 250);
 })();
 })();
