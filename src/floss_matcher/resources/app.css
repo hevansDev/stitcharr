@@ -311,3 +311,15 @@ html[data-theme="dark"] .ctools,html[data-theme="dark"] .row.key{background:#1c1
 
 .pickrow{margin:2px 0 10px}.pickq{font-weight:600;margin-bottom:4px}.picks{display:flex;flex-wrap:wrap;gap:8px}
 .pickb{display:flex;align-items:center;gap:8px;text-align:left;font:inherit;font-size:13px;color:inherit;background:none;border:1px solid rgba(128,128,128,.55);padding:6px 10px 6px 6px;cursor:pointer}
+
+/* a thread from a photo */
+#ph{width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:16px;border:1px solid #8e8e93;background:#fff;color:#111}
+#ph::backdrop{background:rgba(0,0,0,.55)}
+#ph h2{margin:0 0 8px;font-size:19px}
+#phcv{display:block;width:100%;cursor:crosshair;margin:8px 0}
+#ph #phfile{width:100%;min-height:44px}
+#phout .pickb{width:100%;margin:0 0 6px;text-align:left}
+.phdot{display:inline-block;width:18px;height:18px;vertical-align:middle;border:1px solid #888}
+button.photo{margin:0 0 6px}
+html[data-theme="dark"] #ph{background:#1c1c1e;color:#f2f2f7}
+@media (prefers-color-scheme:dark){html:not([data-theme]) #ph{background:#1c1c1e;color:#f2f2f7}}

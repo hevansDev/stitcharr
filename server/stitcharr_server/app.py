@@ -4,6 +4,7 @@
 user's id, never by anything the browser says about who they are."""
 import hashlib
 import html
+import io
 import json
 import os
 import re
@@ -22,6 +23,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from floss_matcher.key_page import with_key_page
 from floss_matcher import library
 from floss_matcher.page import build_page
 from floss_matcher.pdf_import import PdfImportError
@@ -43,6 +45,7 @@ MAX_PICTURE = 100_000
 EVENTS = {"visit", "signin", "pdf"} | {"tab:" + t for t in (
     "match", "threads", "pattern", "palettes", "compare", "friends", "settings", "sources")}
 MAX_SHADES = 5000  # how many different own-colour entries are kept, so nobody can fill the disk
+MAX_EXPORT = 25 * 1024 * 1024
 MAX_FEEDBACK = 2000  # messages kept, so nobody can fill the disk
 DETAILS = ("screen", "window", "browser", "theme", "signed_in", "threads", "palettes", "errors")
 ACTIVE_DAYS = 30  # who is suggested as a friend
@@ -75,6 +78,12 @@ class Name(BaseModel):
 class Privacy(BaseModel):
     suggestable: bool
     share_stash: bool
+
+
+class PickList(BaseModel):
+    to: str
+    threads: list[str]
+    note: str = Field("", max_length=200)
 
 
 class SkeinRequest(BaseModel):
@@ -606,6 +615,46 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
                                  "AND colours = %s RETURNING 1", row).fetchone():
                     if c.execute("SELECT count(*) AS n FROM telemetry_shades").fetchone()["n"] < MAX_SHADES:
                         c.execute("INSERT INTO telemetry_shades VALUES (%s, %s, %s, 1) ON CONFLICT DO NOTHING", row)
+        return {}
+
+    @app.post("/api/export")
+    async def export_pattern(request: Request, found=Depends(signed_in)):
+        """A line of JSON, then, for someone without an account, the chart itself."""
+        if not found and not guest_charts.allow(caller(request)):
+            fail(429, "That's a lot of charts. Wait a while, or sign in.")
+        head, _, pdf = (await body_up_to(request, MAX_EXPORT)).partition(b"\n")
+        try:
+            what = json.loads(head)
+            rows, name, pattern_id = what["rows"], str(what.get("name", "pattern"))[:80], str(what.get("id", ""))
+
+            def work():
+                if found and not pdf:
+                    return library.export_with_key(patterns(found), pattern_id, rows)[1]
+                return with_key_page(io.BytesIO(pdf), name, rows)
+
+            with reading:
+                data = await run_in_threadpool(work)
+        except Exception:
+            fail(422, "That PDF can't be made.")
+        return Response(data, media_type="application/pdf")
+
+    @app.post("/api/requests/pick")
+    def ask_for_picks(form: PickList, me=Depends(user)):
+        """Several threads asked of one friend at once."""
+        threads = list(dict.fromkeys(form.threads))
+        if not 1 <= len(threads) <= 100 or not all(THREAD.fullmatch(t) for t in threads):
+            fail(422, "Those aren't threads.")
+        with pool.connection() as c:
+            to = friend_id(c, me, form.to)
+            waiting = c.execute("SELECT count(*) AS n FROM skein_requests WHERE from_id = %s AND status = 'open'",
+                                (me["id"],)).fetchone()["n"]
+            if waiting + len(threads) > 200:
+                fail(409, "You have too many requests waiting. Cancel some first.")
+            for thread in threads:
+                if not c.execute("SELECT 1 FROM skein_requests WHERE from_id = %s AND to_id = %s AND thread = %s "
+                                 "AND status = 'open'", (me["id"], to, thread)).fetchone():
+                    c.execute("INSERT INTO skein_requests (from_id, to_id, thread, qty, note) VALUES (%s,%s,%s,1,%s)",
+                              (me["id"], to, thread, form.note.strip()))
         return {}
 
     feedback_limit = auth.Throttle(10, 3600)

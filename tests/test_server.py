@@ -384,6 +384,19 @@ def test_the_sites_files_change_address_when_they_change(world):
         assert visitor.get(address).status_code == 200
 
 
+def test_a_friend_can_be_asked_to_pick_several_threads(world):
+    person = world[0]
+    ann, bob = person("ann"), person("bob")
+    pick = {"to": "bob", "threads": ["dmc|310", "dmc|666", "dmc|310"], "note": "For Fox"}
+    assert ann.post("/api/requests/pick", json=pick).status_code == 404, "not friends yet"
+    ann.post("/api/friends", json={"username": "bob"})
+    bob.post("/api/friends/ann/accept")
+    assert ann.post("/api/requests/pick", json=pick).status_code == 200
+    ann.post("/api/requests/pick", json=pick)
+    assert sorted(r["thread"] for r in bob.get("/api/requests").json()["incoming"]) == ["dmc|310", "dmc|666"]
+    assert ann.post("/api/requests/pick", json={"to": "bob", "threads": ["<x>"]}).status_code == 422
+
+
 @pytest.fixture
 def live(server, tmp_path):
     uvicorn = pytest.importorskip("uvicorn")
@@ -497,6 +510,12 @@ def test_in_a_browser(live, browser, tmp_path):
     assert "310" in bob.inner_text("#tres"), "what was added first joined the account"
     bob.click("[data-tab=pattern]")
     bob.wait_for_selector("#plist >> text=fox")
+    bob.click("#plist [data-open]")
+    bob.wait_for_selector("#pview:not([hidden])")
+    with bob.expect_download() as download:
+        bob.click("#cexport")
+    assert download.value.suggested_filename == "fox (substitutes).pdf"
+    bob.click("#cback")
 
     elsewhere = visit(browser, address, errors)
     join(elsewhere, "bob")
@@ -554,6 +573,15 @@ def test_in_a_browser(live, browser, tmp_path):
     bob.click("#fbclose")
     with pool.connection() as c:
         assert c.execute("SELECT details->>'screen' AS s FROM feedback").fetchone()["s"] == "threads"
+    bob.click("[data-tab=pattern]")
+    bob.click("#plist [data-open]")
+    bob.click("#cask")
+    bob.wait_for_selector("#pickhas >> text=ann has 0 of")
+    bob.click("#picksend")
+    bob.wait_for_selector("#ppdfmsg >> text=Asked", state="attached")
+    ann.click("[data-tab=friends]")
+    ann.wait_for_selector("#frreq >> text=Not in your stash")
+    bob.click("#cback")
     bob.click("[data-tab=settings]")
     bob.uncheck("#setsuggest")
     bob.set_viewport_size({"width": 360, "height": 740})

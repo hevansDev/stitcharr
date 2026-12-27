@@ -46,7 +46,9 @@
   <div id="tpick"></div>
   <div class="note" id="tnote" role="status" aria-live="polite" style="display:none;padding:4px 0 6px;color:#111"></div>
   <div class="note" id="texpmsg" role="status" aria-live="polite" style="display:none;padding:4px 0 6px"></div>
-  <details id="own" style="padding:6px 0"><summary style="min-height:44px;display:flex;align-items:center;font-weight:600">Your own threads and colours</summary>
+  </div>
+ <details id="own" class="submenu"><summary><span>Your own threads and colours</span> <span class="chev">›</span></summary>
+   <div class="pad" style="background:#fff;padding-bottom:10px">
    <p class="note" style="padding:0 0 6px">For a number the library lacks or has no colours for, or a skein that looks different. Up to four colours.</p>
    <form id="ownform"><label class="note" for="ownb" style="display:block;padding:0">Brand</label><select id="ownb"><option value="dmc">DMC</option><option value="anchor">Anchor</option><option value="cosmo">Cosmo</option><option value="madeira">Madeira</option></select>
     <input type="text" id="ownn" aria-label="Thread number" placeholder="Number, such as 1219" autocomplete="off" autocapitalize="none">
@@ -55,8 +57,7 @@
     <button type="button" class="btn btn-outlined btn-block" id="ownmore">Add another colour</button>
     <button class="btn btn-primary btn-block">Save thread</button></form>
    <div class="err" id="ownerr" role="alert" style="display:none;padding-left:0"></div>
-   <div id="ownlist"></div></details>
-</div>
+   <div id="ownlist"></div></div></details>
  <div class="pad manage" id="tclrw" style="display:none;background:#fff;padding-top:0">
   <div class="mrow"><button class="btn btn-primary btn-outlined" id="texp">Export as CSV</button><button class="btn btn-negative btn-outlined" id="tclr">Remove all…</button></div>
   <div class="note" id="texpmsg2" role="status" aria-live="polite" style="display:none;padding:4px 0 6px"></div>
@@ -103,7 +104,7 @@
    <button class="mini" id="czout" aria-label="Zoom out">−</button><button class="mini" id="czin" aria-label="Zoom in">+</button>
    <button class="mini" id="cmark" aria-pressed="true">Mark</button><button class="mini" id="cmove" aria-pressed="false">Move</button>
    <button class="mini" id="cundo">Undo</button>
-   <button class="mini" id="cpal">Palette and substitutes</button></div>
+   <button class="mini" id="cpal">Palette and substitutes</button><button class="mini" id="cexport">Save as PDF</button></div>
   <div class="note" id="cstat" role="status" aria-live="polite" style="padding:4px 12px"></div>
   <div class="pad" id="cgridset" hidden style="background:#fff">
    <div style="font-size:13px;margin-bottom:6px">No stitch grid was found on this page. To mark stitches, set the grid by hand.</div>
@@ -790,6 +791,37 @@ $('ownlist').onclick=e=>{const a=e.target.closest('[data-own],[data-unown]');if(
  setCustom(st.custom.filter(x=>x.k!==k))};
 $('tres').addEventListener('click',e=>{const a=e.target.closest('[data-setcol]');if(!a)return;const[b,n]=a.dataset.setcol.split('|');$('own').open=true;ownForm(find(b,n));$('own').scrollIntoView({block:'start'})});
 loadState(window.__STATE__||{});ownForm();
+/* A photo can only suggest: light and the camera shift colours, so the person picks from the closest few. */
+document.body.insertAdjacentHTML('beforeend',`<dialog id="ph" aria-labelledby="phtitle"><h2 id="phtitle">Add a thread from a photo</h2>
+ <p class="note" style="padding:0 0 8px">Use daylight and a plain background, then tap the thread in the picture. A photo only narrows it down: check the number on the band if you have it.</p>
+ <input type="file" id="phfile" accept="image/*" aria-label="Photo of the thread"><button type="button" class="btn btn-outlined btn-block" id="phpick" hidden>Choose a photo…</button>
+ <canvas id="phcv" hidden role="img" aria-label="Your photo: tap the thread"></canvas>
+ <label class="note" for="phbrand" style="display:block;padding:4px 0">Brand</label><select id="phbrand"><option value="">All brands</option>${BRK.map(b=>`<option value="${b}">${BR[b]}</option>`).join('')}</select>
+ <div id="phout" role="status"></div><button type="button" class="btn btn-outlined btn-block" id="phclose">Close</button></dialog>`);
+let phFor=null,phHex=null;
+const PHOTO_INPUTS='#tin,#ptxt,#cin,#code,#frq,#ownn,input[data-subnum]';
+function photoButtons(){document.querySelectorAll(PHOTO_INPUTS).forEach(i=>{if(i.dataset.photo)return;i.dataset.photo='1';
+ if((window.__STATE__||{}).mobile)return;  // the phone apps can't open a picture yet
+ const b=document.createElement('button');b.type='button';b.className='mini wide photo';b.textContent='From a photo';b.onclick=()=>{phFor=i;$('phout').textContent='';$('ph').showModal()};i.after(b)})}
+new MutationObserver(photoButtons).observe(document.body,{childList:true,subtree:true});photoButtons();
+const inApp=!window.__WEB__;
+$('phfile').hidden=inApp;$('phpick').hidden=!inApp;
+$('phpick').onclick=()=>{window.__photoReq=Date.now()};
+window.__photo=url=>{const img=new Image();img.onload=()=>{const cv=$('phcv'),k=Math.min(1,900/Math.max(img.width,img.height));cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);cv.hidden=false;$('phout').textContent='Tap the thread.'};
+ img.onerror=()=>{$('phout').textContent='That picture can’t be read. Try a JPEG or PNG.'};img.src=url};
+$('phfile').onchange=()=>{const f=$('phfile').files[0];$('phfile').value='';if(!f)return;const r=new FileReader();r.onload=()=>window.__photo(r.result);r.readAsDataURL(f)};
+function phShow(){if(!phHex)return;const l=lab(phHex),b=$('phbrand').value;
+ const best=T.filter(t=>!t.multi&&(!b||t.b===b)).map(t=>({t,d:dE(l,t.lab)})).sort((x,y)=>x.d-y.d).slice(0,8);
+ $('phout').innerHTML=`<div class="note" style="padding:8px 0 4px">Closest to the spot you tapped <i class="phdot" style="background:${phHex}"></i></div>`+best.map(({t})=>`<button type="button" class="pickb" data-ph="${esc(key(t))}"><span class="sw" style="background:${t.h}"></span><span><b>${esc(lbl(t))}</b>${have(key(t))?' · in your stash':''}<br>${esc(t.n)}</span></button>`).join('')}
+$('phcv').onclick=e=>{const cv=$('phcv'),r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height,s=Math.max(3,Math.round(cv.width/100));
+ const d=cv.getContext('2d').getImageData(Math.max(0,x-s),Math.max(0,y-s),2*s,2*s).data,ch=[[],[],[]];
+ for(let i=0;i<d.length;i+=4)if(d[i+3]>0)for(let c=0;c<3;c++)ch[c].push(d[i+c]);
+ if(!ch[0].length)return;phHex='#'+ch.map(a=>a.sort((p,q)=>p-q)[a.length>>1].toString(16).padStart(2,'0')).join('');phShow()};
+$('phbrand').onchange=phShow;
+$('phclose').onclick=()=>$('ph').close();
+$('phout').onclick=e=>{const a=e.target.closest('[data-ph]');if(!a)return;const[b,c]=a.dataset.ph.split('|'),i=phFor,text=b+' '+c;
+ if(i.id==='ownn'){$('ownb').value=b;i.value=c}else i.value=['tin','ptxt','cin'].includes(i.id)&&i.value.trim()?i.value.trim().replace(/,$/,'')+', '+text:text;
+ i.dispatchEvent(new Event('input',{bubbles:true}));$('ph').close();i.focus()};
 /* Sync hands back a merged stash. It goes in only if nothing was changed while it was away. */
 window.__applyState=(S,expect)=>{if(expect!==undefined&&window.__collJSON!==expect)return false;loadState(S);renderThreads();renderPats();renderMatch();renderCompare();return true};
 /* The account panel. The app, or the website, says who is signed in and does what the buttons ask. */

@@ -30,3 +30,9 @@ body.login{font:16px -apple-system,system-ui,sans-serif;margin:0;background:#efe
 html[data-theme="dark"] #fb{background:#1c1c1e;color:#f2f2f7}
 html[data-theme="dark"] #fbopen{color:#6cb0ff}
 @media (prefers-color-scheme:dark){html:not([data-theme]) #fb{background:#1c1c1e;color:#f2f2f7}html:not([data-theme]) #fbopen{color:#6cb0ff}}
+#pick{width:min(420px,calc(100vw - 24px));padding:16px;border:1px solid #8e8e93;background:#fff;color:#111}
+#pick::backdrop{background:rgba(0,0,0,.55)}
+#pick h2{margin:0 0 8px;font-size:19px}
+#pick select,#pick input[type=text]{width:100%;min-height:44px;font-size:16px;margin:0 0 8px}
+html[data-theme="dark"] #pick{background:#1c1c1e;color:#f2f2f7}
+@media (prefers-color-scheme:dark){html:not([data-theme]) #pick{background:#1c1c1e;color:#f2f2f7}}

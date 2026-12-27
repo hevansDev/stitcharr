@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Hugh Evans
 import asyncio
+import base64
 from datetime import datetime
 import json
 import shutil
@@ -109,6 +110,9 @@ class Stitcharr(toga.App):
                     if progress.get(pattern_id) != value:
                         library.save_progress(self.pattern_root, pattern_id, value)
                         progress[pattern_id] = value
+                if await self.view.evaluate_javascript("window.__photoReq||0"):
+                    await self.view.evaluate_javascript("window.__photoReq=0")
+                    await self.choose_photo()
                 command = await self.view.evaluate_javascript("window.__chartCmd||''")
                 if command:
                     await self.view.evaluate_javascript("window.__chartCmd=''")
@@ -213,6 +217,19 @@ class Stitcharr(toga.App):
             msg = json.dumps(f"Couldn't read the file: {exc}")
             await self.view.evaluate_javascript(f"window.__exportDone({msg}, true)")
 
+    async def choose_photo(self):
+        try:
+            path = await self.main_window.dialog(toga.OpenFileDialog("Choose a photo of the thread", file_types=["jpg", "jpeg", "png", "heic", "webp"]))
+            if not path:
+                return
+            path = Path(path)
+            if path.stat().st_size > 20_000_000:
+                return
+            kind = {"jpg": "jpeg"}.get(path.suffix[1:].lower(), path.suffix[1:].lower())
+            await self.call_page("__photo", f"data:image/{kind};base64," + base64.b64encode(path.read_bytes()).decode())
+        except Exception as e:  # a bad file mustn't stop the loop that saves the stash
+            print("Photo:", e)
+
     async def call_page(self, function, *args):
         await self.view.evaluate_javascript(f"window.{function}({','.join(json.dumps(x) for x in args)})")
 
@@ -220,7 +237,15 @@ class Stitcharr(toga.App):
         """One request from the Patterns tab: add, open, page, delete or list."""
         op, root = command.get("op"), self.pattern_root
         try:
-            if op == "add":
+            if op == "export":
+                name, data = await asyncio.to_thread(library.export_with_key, self.pattern_root, command["id"], command["rows"])
+                folder = Path.home() / "Desktop"
+                out, n = folder / name, 2
+                while out.exists():  # never over an earlier copy
+                    out, n = folder / f"{name[:-4]} {n}.pdf", n + 1
+                out.write_bytes(data)
+                await self.call_page("__pdfDone", f"Saved to your Desktop as {out.name}.", False)
+            elif op == "add":
                 await self.add_pattern(str(command.get("brand", "dmc")))
             elif op == "open":
                 await self.call_page("__chart", *library.load_pattern(root, command["id"]))

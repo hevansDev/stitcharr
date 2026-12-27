@@ -9,11 +9,13 @@
 """
 import base64
 import json
+import re
 import shutil
 import time
 from pathlib import Path
 
 from floss_matcher.chart import read_chart
+from floss_matcher.key_page import with_key_page
 from floss_matcher.pdf_import import find_threads, page_texts
 
 
@@ -99,3 +101,10 @@ def save_progress(root, pattern_id, progress):
 
 def delete_pattern(root, pattern_id):
     shutil.rmtree(_folder(root, pattern_id), ignore_errors=True)
+
+
+def export_with_key(root, pattern_id, rows) -> tuple[str, bytes]:
+    """The chart with its substitutes listed in front, and a file name for it."""
+    meta = load_pattern(root, pattern_id)[0]
+    name = re.sub(r"[^\w .()-]", "_", meta["name"])[:80] or "pattern"
+    return name + " (substitutes).pdf", with_key_page(_folder(root, pattern_id) / "chart.pdf", meta["name"], rows)

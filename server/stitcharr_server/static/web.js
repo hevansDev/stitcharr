@@ -148,15 +148,31 @@ const pdfInput = chooser('.pdf', async f => {
 el('timp').addEventListener('click', () => csvInput.click());
 el('ppdf').addEventListener('click', () => pdfInput.click());
 
-async function chart({op, id, n}) {
+async function chart(command) {
+  const {op, id, n} = command;
+  const lastExport = JSON.stringify(command);
   try {
-    if (op === 'open') { const p = await patterns.open(id); window.__chart(p.meta, p.progress); }
+    if (op === 'export') { await savePdf(JSON.parse(lastExport)); }
+    else if (op === 'open') { const p = await patterns.open(id); window.__chart(p.meta, p.progress); }
     else if (op === 'page') window.__chartPage(id, n, await patterns.page(id, n));
     else if (op === 'delete' || op === 'list') {
       if (op === 'delete') await patterns.remove(id);
       window.__library(await patterns.list());
     }
   } catch (e) { window.__pdfDone(e.message, true); }
+}
+
+async function savePdf({id, name, rows}) {
+  const head = JSON.stringify({id, name, rows}) + '\n';
+  const mine = user ? null : await idb.get(id);
+  const r = await fetch('/api/export', {method: 'POST', headers: {'X-Stitcharr': '1'}, body: new Blob(user ? [head] : [head, mine.pdf])});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'That PDF can’t be made.');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = name.replace(/[^\p{L}\p{N} .()-]/gu, '_') + ' (substitutes).pdf';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  window.__pdfDone('PDF downloaded.');
 }
 
 // ---------- account ----------
@@ -310,6 +326,43 @@ function friends() {
       location.reload();
     } catch (x) { setErr(x); }
   };
+  el('cexport').insertAdjacentHTML('afterend', '<button class="mini" id="cask">Ask a friend</button>');
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="pick" aria-labelledby="picktitle"><h2 id="picktitle">Ask a friend to pick threads</h2>
+   <form id="pickform"><label class="set-check"><input type="radio" name="what" value="missing" checked> <span id="pickmissing"></span></label>
+   <label class="set-check"><input type="radio" name="what" value="all"> <span id="pickall"></span></label>
+   <label for="pickto">Friend</label><select id="pickto"></select><p id="pickhas" class="note" role="status"></p>
+   <label for="picknote">Message (optional)</label><input type="text" id="picknote" maxlength="150" autocomplete="off">
+   <button class="btn btn-primary btn-block" id="picksend">Send</button><button type="button" class="btn btn-outlined btn-block" id="pickclose">Close</button></form></dialog>`);
+  let pattern = null, holders = {};
+  const wanted = () => pattern.rows.map(r => r.k).filter(k => document.querySelector('[name=what]:checked').value === 'all' || !have(k));
+  const howMany = () => {
+    const list = [...new Set(wanted())], name = el('pickto').value;
+    const has = list.filter(k => (holders[k] || []).some(f => f.username === name)).length;
+    el('pickhas').textContent = !name ? 'Add a friend on the Friends tab first.' : !list.length ? 'You already have every thread.' : `${name} has ${has} of these ${list.length}.`;
+    el('picksend').disabled = !name || !list.length;
+  };
+  el('cask').onclick = async () => {
+    try {
+      pattern = window.__patternThreads();
+      const keys = [...new Set(pattern.rows.map(r => r.k))];
+      const [f, found] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/lookup?threads=' + encodeURIComponent(keys.join(',')))]);
+      holders = found;
+      el('pickto').innerHTML = f.friends.map(n => `<option>${esc(n)}</option>`).join('');
+      el('pickmissing').textContent = `The ${keys.filter(k => !have(k)).length} I’m missing`;
+      el('pickall').textContent = `All ${keys.length} for this pattern`;
+      howMany(); el('pick').showModal();
+    } catch (e) { banner(e.message); }
+  };
+  el('pickform').onchange = howMany;
+  el('pickclose').onclick = () => el('pick').close();
+  el('pickform').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await api('POST', '/api/requests/pick', {to: el('pickto').value, threads: [...new Set(wanted())],
+        note: ('For ' + pattern.name + (el('picknote').value ? ': ' + el('picknote').value : '')).slice(0, 200)});
+      el('pick').close(); el('picknote').value = ''; window.__pdfDone('Asked. Their answers show on the Friends tab.'); await refresh();
+    } catch (x) { el('pickhas').textContent = x.message; }
+  };
   const boxes = [el('setsuggest'), el('setshare')];
   api('GET', '/api/me/privacy').then(p => {
     boxes[0].checked = p.suggestable; boxes[1].checked = p.share_stash;
@@ -338,7 +391,7 @@ function friends() {
     el('frbadge').textContent = count; el('frbadge').hidden = !count;
     el('frreq').innerHTML =
       (f.incoming.length ? '<div class="hd">Friend requests</div>' + f.incoming.map(u => person(u, button('befriend', 'Accept', {user: u}) + button('unfriend', 'Ignore', {user: u}))).join('') : '') +
-      (waiting.length ? '<div class="hd">Friends asking you for skeins</div>' + waiting.map(x => row(x.thread, `${esc(x.username)} asks for ${x.qty}${x.note ? ': ' + esc(x.note) : ''}`, button('accept', 'Yes', {id: x.id}) + button('decline', 'No', {id: x.id}))).join('') : '') +
+      (waiting.length ? '<div class="hd">Friends asking you for skeins</div>' + waiting.map(x => row(x.thread, `${esc(x.username)} asks for ${x.qty}${x.note ? ': ' + esc(x.note) : ''}<br>${!have(x.thread) ? 'Not in your stash' : st.loc[x.thread] ? 'Yours is at ' + esc(locCode(x.thread)) : 'In your stash'}`, button('accept', 'Yes', {id: x.id}) + button('decline', 'No', {id: x.id}))).join('') : '') +
       (r.outgoing.length ? '<div class="hd">You asked for</div>' + r.outgoing.slice(0, 20).map(x => row(x.thread, `${x.qty} from ${esc(x.username)}: ${x.status === 'open' ? 'waiting' : x.status}`, x.status === 'open' ? button('cancel', 'Cancel', {id: x.id}) : '')).join('') : '');
     el('frsent').textContent = f.sent.length ? 'Waiting for: ' + f.sent.join(', ') : '';
     el('frlist').innerHTML = f.friends.length ? f.friends.map(u => friend(u, button('unfriend', 'Remove', {user: u}))).join('') : '<div class="note">No friends yet.</div>';

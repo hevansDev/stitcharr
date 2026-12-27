@@ -33,9 +33,13 @@ function use(i){const s=cur.prog.subs[key(cur.threads[i])];if(!s)return cur.thre
 window.__patternSubs=id=>cur&&cur.meta.id===id?cur.prog.subs:{};
 window.__setPatternSub=(id,from,to)=>{if(!cur||cur.meta.id!==id)return;if(to)cur.prog.subs[from]=to;else delete cur.prog.subs[from];save()};
 window.__showPattern=()=>{if(cur){refresh();draw()}};
+// The open pattern as threads to stitch with, for asking a friend and for the PDF.
+window.__patternThreads=()=>cur&&{id:cur.meta.id,name:cur.meta.name,rows:cur.threads.map((t,i)=>{const u=use(i),sym=Object.values(cur.meta.pages.map(p=>(p.symbols||{})[i]).filter(Boolean))[0]||'';
+ return{k:key(u),key:lbl(t),use:lbl(u),name:u.n||'',symbol:/^[!-~]$/.test(sym)?sym:'',colour:u.h}})};
+$('cexport').onclick=()=>{const p=window.__patternThreads();msg('Making the PDF…');cmd({op:'export',id:p.id,name:p.name,rows:p.rows,at:Date.now()})};
 $('cpal').onclick=()=>window.__openPatternPalette(cur.meta.id,cur.meta.name,cur.meta.threads);
 function showPage(n){cur.n=n;cur.prog.page=n;cur.undo=[];cur.corner=null;img=null;g.clearRect(0,0,cv.width,cv.height);
- $('cpage').textContent='Page '+(n+1)+' of '+cur.meta.pages.length;$('cprev').disabled=n===0;$('cnext').disabled=n===cur.meta.pages.length-1;
+ $('cexport').hidden=!!(window.__STATE__||{}).mobile;$('cpage').textContent='Page '+(n+1)+' of '+cur.meta.pages.length;$('cprev').disabled=n===0;$('cnext').disabled=n===cur.meta.pages.length-1;
  save();refresh();cmd({op:'page',id:cur.meta.id,n})}
 window.__chartPage=(id,n,uri)=>{if(!cur||cur.meta.id!==id||cur.n!==n)return;const i=new Image();i.onload=()=>{if(!cur||cur.n!==n)return;img=i;cv.width=i.naturalWidth;cv.height=i.naturalHeight;zoom(cur.zoom);draw();refresh()};i.src=uri};
 function save(){progAll[cur.meta.id]=cur.prog;window.__progJSON=JSON.stringify(progAll)}
