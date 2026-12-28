@@ -739,7 +739,7 @@ function loadState(S){st.custom=cleanCustom(S.custom);applyCustom();const items=
  let bl=Array.isArray(S.boxes)?S.boxes.filter(okB).slice(0,99).map(g=>({cols:g.cols,rows:g.rows,per:g.per,...(Array.isArray(g.merges)&&g.merges.length?{merges:g.merges}:{})})):[];
  if(!bl.length){const c=ok(S.cols,1,30,6),r=ok(S.rows,1,26,3),pp=ok(S.per,1,50,6),n=ok(S.nbox,1,99,1);bl=Array.from({length:n},()=>({cols:c,rows:r,per:pp}))}
  st.types=typesOf(bl);
- st.boxes=bl;syncBoxes();st.spare=ok(S.spare,0,Math.min(...st.boxes.map(g=>g.per))-1,0);st.showDE=!!S.showde;st.theme=['system','light','dark'].includes(S.theme)?S.theme:'system';st.layout=S.layout&&typeof S.layout==='object'?{mode:['fam-num','rainbow','brand-num'].includes(S.layout.mode)?S.layout.mode:'fam-num',split:!!S.layout.split,auto:S.layout.auto!==false}:null;syncAuto();applyTheme();$('theme').value=st.theme;st.addBrand=['dmc','anchor','cosmo','madeira'].includes(S.addbrand)?S.addbrand:'';$('tbrand').value=st.addBrand;if(S.mobile){['timp','texp'].forEach(id=>{$(id).style.display='none'});$('texpmsg').textContent='Importing and exporting CSV files works in the desktop app for now.';$('texpmsg').style.display='block'}$('showde').checked=st.showDE;renderTypes();$('bspare').value=st.spare;
+ st.boxes=bl;syncBoxes();st.spare=ok(S.spare,0,Math.min(...st.boxes.map(g=>g.per))-1,0);st.showDE=!!S.showde;st.theme=['system','light','dark'].includes(S.theme)?S.theme:'system';st.layout=S.layout&&typeof S.layout==='object'?{mode:['fam-num','rainbow','brand-num'].includes(S.layout.mode)?S.layout.mode:'fam-num',split:!!S.layout.split,auto:S.layout.auto!==false}:null;syncAuto();applyTheme();$('theme').value=st.theme;st.addBrand=['dmc','anchor','cosmo','madeira'].includes(S.addbrand)?S.addbrand:'';$('tbrand').value=st.addBrand;$('showde').checked=st.showDE;renderTypes();$('bspare').value=st.spare;
  st.patterns=(Array.isArray(S.patterns)?S.patterns:[]).filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string');$('tsort').value=st.sort;saveColl();if(typeof renderOwn==='function'&&$('ownlist'))renderOwn()}
 const ownColour=v=>{const i=document.createElement('input');i.type='color';i.value=v;i.setAttribute('aria-label','Colour '+($('owncols').children.length+1));i.style.cssText='width:56px;height:44px;padding:2px';$('owncols').appendChild(i);$('ownmore').hidden=$('owncols').children.length>=4};
 function ownForm(c){const t=c&&c.b?c:null;$('ownb').value=t?t.b:$('ownb').value;$('ownn').value=t?t.c:'';const mine=t&&st.custom.find(x=>x.k===key(t));$('ownname').value=mine?mine.name:'';$('owncols').textContent='';(mine?mine.colours:t&&Array.isArray(t.multi)?t.multi:[t&&!t.multi?t.h:'#888888']).forEach(ownColour)}
@@ -767,11 +767,12 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="ph" aria-labelledby="p
 let phFor=null,phHex=null;
 const PHOTO_INPUTS='#tin,#ptxt,#code,#frq,#ownn,input[data-subnum]';
 function photoButtons(){document.querySelectorAll(PHOTO_INPUTS).forEach(i=>{if(i.dataset.photo)return;i.dataset.photo='1';
- if((window.__STATE__||{}).mobile)return;  // the phone apps can't open a picture yet
  const b=document.createElement('button');b.type='button';b.className='mini wide photo';b.textContent='From a photo';b.onclick=()=>{phFor=i;$('phout').textContent='';$('ph').showModal()};i.after(b)})}
 new MutationObserver(photoButtons).observe(document.body,{childList:true,subtree:true});photoButtons();
 const inApp=!window.__WEB__;
-$('phfile').hidden=inApp;$('phpick').hidden=!inApp;
+// iPhone and iPad's own file input offers the photo library and the camera, which the app's chooser can't.
+const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+$('phfile').hidden=inApp&&!iOS;$('phpick').hidden=!inApp||iOS;
 $('phpick').onclick=()=>{window.__photoReq=Date.now()};
 window.__photo=url=>{const img=new Image();img.onload=()=>{const cv=$('phcv'),k=Math.min(1,900/Math.max(img.width,img.height));cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);cv.hidden=false;$('phout').textContent='Tap the thread.'};
  img.onerror=()=>{$('phout').textContent='That picture can’t be read. Try a JPEG or PNG.'};img.src=url};
@@ -794,7 +795,7 @@ window.__applyState=(S,expect)=>{if(expect!==undefined&&window.__collJSON!==expe
 window.__account=a=>{const e=$('acct'),b=(act,text,extra='')=>`<button type="button" class="mini" data-acct="${act}" ${extra}>${text}</button>`;$('accthd').hidden=e.hidden=false;
  const where=a.web?'in this browser':'on this device';
  e.innerHTML=a.code?`<b>Finish signing in using your browser</b>Check it shows the code <b style="display:inline">${esc(a.code)}</b>, then press Connect there.<div style="margin-top:8px">${b('cancel','Cancel')}</div>`
-  :a.username?`<b>Signed in as ${esc(a.username)}</b>Your stash and palettes sync with this account.<div style="margin-top:8px">${b('sync','Sync now')} ${b('signout','Sign out')}${a.web?' '+b('delete','Delete account…'):''}</div>`
+  :a.username?`<b>Signed in as ${esc(a.username)}</b>Your stash and palettes sync with this account.<div style="margin-top:8px">${b('sync','Sync now')} ${b('signout','Sign out')} ${b('delete','Delete account…')}</div>`
   :`<b>No account needed</b>Your stash is kept ${where}. Signing in is optional: it syncs your stash between the website and the apps, and lets you add friends. If this ${a.web?'browser':'device'} already has threads, they are combined with the account’s.<div style="margin-top:8px">${a.web?Object.entries(a.providers||{}).map(([k,n])=>b('signin','Sign in with '+esc(n),`data-provider="${esc(k)}"`)).join(' ')||'Sign-in isn’t set up on this server yet.':b('signin','Sign in…')}</div>`;
  if(a.status)e.insertAdjacentHTML('beforeend',`<small role="status" style="margin-top:8px">${esc(a.status)}</small>`)};
 $('acct').onclick=e=>{const b=e.target.closest('[data-acct]');if(b)window.__accountCmd=JSON.stringify({op:b.dataset.acct,provider:b.dataset.provider||'',at:Date.now()})};
@@ -836,4 +837,6 @@ syncBrand();setSrc(find('dmc','304'));renderThreads();renderPats();
 </script>
 <script>
 {{CHART}}
-</script></body></html>
+</script>
+<script>
+{{SOCIAL}}</script></body></html>

@@ -30,6 +30,14 @@ window.__chart=(meta,progress)=>{
  $('plib').hidden=true;$('pview').hidden=false;$('cname').textContent=meta.name;setMode('mark');msg('');showPage(cur.n)};
 // The thread to stitch with: your chosen substitute, or the one in the key.
 function use(i){const s=cur.prog.subs[key(cur.threads[i])];if(!s)return cur.threads[i];const[b,c]=s.split('|');return find(b,c)||cur.threads[i]}
+// Stitching merged with another device's. Refused if something was marked here meanwhile.
+window.__chartProgress=(id,prog,was)=>{const here=progAll[id];
+ const flat=p=>JSON.stringify([p.done||{},p.subs||{},p.grids||{}].map(o=>Object.entries(o).sort().filter(([,v])=>!Array.isArray(v)||v.length).map(([k,v])=>[k,Array.isArray(v)?[...v].sort():v])));
+ if(here&&was&&flat(here)!==flat(was))return false;
+ const next={done:{},grids:{},subs:{},...prog,page:here?here.page:prog.page||0};
+ if(here){progAll[id]=next;window.__progJSON=JSON.stringify(progAll)}
+ if(cur&&cur.meta.id===id){cur.prog=next;cur.undo=[];refresh();draw()}
+ return true};
 window.__patternSubs=id=>cur&&cur.meta.id===id?cur.prog.subs:{};
 window.__setPatternSub=(id,from,to)=>{if(!cur||cur.meta.id!==id)return;if(to)cur.prog.subs[from]=to;else delete cur.prog.subs[from];save()};
 window.__showPattern=()=>{if(cur){refresh();draw()}};
@@ -39,7 +47,7 @@ window.__patternThreads=()=>cur&&{id:cur.meta.id,name:cur.meta.name,rows:cur.thr
 $('cexport').onclick=()=>{const p=window.__patternThreads();msg('Making the PDF…');cmd({op:'export',id:p.id,name:p.name,rows:p.rows,at:Date.now()})};
 $('cpal').onclick=()=>window.__openPatternPalette(cur.meta.id,cur.meta.name,cur.meta.threads);
 function showPage(n){cur.n=n;cur.prog.page=n;cur.undo=[];cur.corner=null;img=null;g.clearRect(0,0,cv.width,cv.height);
- $('cexport').hidden=!!(window.__STATE__||{}).mobile;$('cpage').textContent='Page '+(n+1)+' of '+cur.meta.pages.length;$('cprev').disabled=n===0;$('cnext').disabled=n===cur.meta.pages.length-1;
+$('cpage').textContent='Page '+(n+1)+' of '+cur.meta.pages.length;$('cprev').disabled=n===0;$('cnext').disabled=n===cur.meta.pages.length-1;
  save();refresh();cmd({op:'page',id:cur.meta.id,n})}
 window.__chartPage=(id,n,uri)=>{if(!cur||cur.meta.id!==id||cur.n!==n)return;const i=new Image();i.onload=()=>{if(!cur||cur.n!==n)return;img=i;cv.width=i.naturalWidth;cv.height=i.naturalHeight;zoom(cur.zoom);draw();refresh()};i.src=uri};
 function save(){progAll[cur.meta.id]=cur.prog;window.__progJSON=JSON.stringify(progAll)}

@@ -155,3 +155,29 @@ def merge(base, mine, theirs) -> dict:
     for name in shape:
         out[name] = (mine if changed else theirs)[name]
     return normalise(out)
+
+
+def _three(base, mine, theirs) -> dict:
+    """Key by key: whichever side changed it since `base` wins, and this side if both did."""
+    out = {}
+    for key in sorted({*mine, *theirs}):
+        here, there, was = mine.get(key), theirs.get(key), base.get(key)
+        value = here if here != was else there
+        if value is not None:
+            out[key] = value
+    return out
+
+
+def merge_progress(base, mine, theirs) -> dict:
+    """Two devices' stitching on one pattern. Stitches are merged one at a time, so marking on
+    both never loses either; `base` is what this side last sent or received, if anything."""
+    base, mine, theirs = [p if isinstance(p, dict) else {} for p in (base, mine, theirs)]
+    part = lambda p, name: p.get(name) if isinstance(p.get(name), dict) else {}
+    done = {}
+    for page in sorted({*part(mine, "done"), *part(theirs, "done")}):
+        was, here, there = [set(k for k in part(p, "done").get(page, []) if isinstance(k, str)) for p in (base, mine, theirs)]
+        done[page] = sorted((there | (here - was)) - (was - here))
+    out = {**theirs, **mine, "done": done}
+    for name in ("subs", "grids"):
+        out[name] = _three(part(base, name), part(mine, name), part(theirs, name))
+    return out

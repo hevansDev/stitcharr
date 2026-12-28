@@ -345,20 +345,11 @@ def test_content_is_not_hidden_under_the_header_on_desktop(open_page):
     assert first >= head - 1
 
 
-def test_phones_hide_csv_import_and_export_because_they_cannot_open_file_dialogs(browser, tmp_path):
-    from floss_matcher.page import build_page
-    from floss_matcher.store import normalise
-    path = tmp_path / "phone.html"
-    path.write_text(build_page(normalise(stash("dmc|310")), mobile=True), encoding="utf-8")
-    page = browser.new_page(viewport={"width": 390, "height": 844})
-    try:
-        page.goto(path.as_uri())
-        page.click("[data-tab=threads]")
-        assert not page.locator("#texp").is_visible() and not page.locator("#timp").is_visible()
-        assert "desktop app" in page.inner_text("#texpmsg")
-        assert page.locator("#tclr").is_visible()
-    finally:
-        page.close()
+def test_a_phone_sized_screen_offers_every_file_feature(open_page):
+    page = open_page(stash("dmc|310"), width=390, height=844)
+    page.click("[data-tab=threads]")
+    assert page.locator("#texp").is_visible() and page.locator("#timp").is_visible()
+    assert page.locator("#p-threads .photo").first.is_visible()
 
 
 def test_desktop_build_still_shows_csv_import_and_export(open_page):
@@ -617,3 +608,10 @@ def test_enter_in_the_number_box_runs_the_search(open_page):
     page.press("#code", "Enter")
     page.wait_for_timeout(150)
     assert "321" in page.inner_text("#tgt1")
+
+
+def test_the_photo_dialog_offers_one_way_to_choose_a_picture(open_page):
+    page = open_page(stash("dmc|310"))
+    page.click("[data-tab=threads]")
+    page.click("#p-threads .photo >> nth=0")
+    assert page.locator("#phpick").is_visible() != page.locator("#phfile").is_visible()

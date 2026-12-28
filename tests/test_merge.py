@@ -55,3 +55,14 @@ def test_own_colours_merge_like_anything_else():
     base = state(("anchor|1219", "#111111"), ("dmc|x1", "#222222"))
     out = merge(base, state(("anchor|1219", "#333333"), ("dmc|x1", "#222222")), state(("anchor|1219", "#111111"), ("cosmo|9", "#444444")))
     assert [(c["k"], c["colours"][0]) for c in out["custom"]] == [("anchor|1219", "#333333"), ("cosmo|9", "#444444")]
+
+
+def test_stitches_marked_on_two_devices_are_both_kept():
+    from floss_matcher.store import merge_progress
+    base = {"done": {"0": ["1,1", "2,2"]}, "subs": {"dmc|310": "dmc|666"}}
+    mine = {"done": {"0": ["1,1", "2,2", "3,3"]}, "subs": {"dmc|310": "dmc|666", "dmc|1": "dmc|2"}}
+    theirs = {"done": {"0": ["1,1"], "1": ["5,5"]}, "subs": {}}  # unticked one, ticked another, cleared a substitute
+    merged = merge_progress(base, mine, theirs)
+    assert merged["done"] == {"0": ["1,1", "3,3"], "1": ["5,5"]}
+    assert merged["subs"] == {"dmc|1": "dmc|2"}
+    assert merge_progress(None, mine, {})["done"] == mine["done"]

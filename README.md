@@ -67,7 +67,7 @@ Tap the **?** buttons for short explanations.
 - **Colours on screen are only a guide.** Screens differ, and dye lots vary. Hold the real skeins together before you buy or substitute.
 - **Anchor, Cosmo and Madeira shades are from published data, not measured by us.** Thread numbers that aren't in the data can't be looked up, but you can still search by typing their hex colour.
 - **Your stash is saved automatically** on your computer. Use **Export** on the My stash tab now and then for a backup copy.
-- **An account is optional.** Without one, the apps upload nothing; the website sends a PDF chart to the server only to read it, and counts anonymous usage and the colours you give your own threads (you can turn that off on its Settings tab). If you sign in (on the About tab, with Google or GitHub), your stash, palettes and box layout sync through stitcharr.com, where you can also add friends and see which threads they have. See [the server notes](server/README.md) for what others can see.
+- **An account is optional.** Without one, the apps upload nothing unless you send feedback or turn telemetry on; the website sends a PDF chart to the server only to read it, and counts anonymous usage and the colours you give your own threads (you can turn that off on its Account tab). If you sign in (on the Account tab, with Google or GitHub), your stash, palettes and box layout sync through stitcharr.com, where you can also add friends and see which threads they have. See [the server notes](server/README.md) for what others can see.
 
 ## Support
 

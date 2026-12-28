@@ -8,10 +8,12 @@
 <root>/<id>/chart.pdf       a copy of the original
 """
 import base64
+import io
 import json
 import re
 import shutil
 import time
+import zipfile
 from pathlib import Path
 
 from floss_matcher.chart import read_chart
@@ -108,3 +110,64 @@ def export_with_key(root, pattern_id, rows) -> tuple[str, bytes]:
     meta = load_pattern(root, pattern_id)[0]
     name = re.sub(r"[^\w .()-]", "_", meta["name"])[:80] or "pattern"
     return name + " (substitutes).pdf", with_key_page(_folder(root, pattern_id) / "chart.pdf", meta["name"], rows)
+
+
+# ---------- carrying a pattern from one device to another ----------
+MAX_UNPACKED = 80 * 1024 * 1024
+THREAD = re.compile(r"(dmc|anchor|cosmo|madeira) .{1,20}")
+
+
+def pack(root, pattern_id) -> bytes:
+    """Everything about a pattern but the stitching, which is merged separately."""
+    folder = _folder(root, pattern_id)
+    meta = load_pattern(root, pattern_id)[0]
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name in ["meta.json", "chart.pdf", *(f"page-{n}.png" for n in range(len(meta["pages"])))]:
+            z.write(folder / name, name)
+    return out.getvalue()
+
+
+def _check(meta, pattern_id):
+    ok = (isinstance(meta, dict) and meta.get("id") == pattern_id and isinstance(meta.get("name"), str)
+          and len(meta["name"]) <= 200 and isinstance(meta.get("threads"), list)
+          and all(isinstance(t, str) and THREAD.fullmatch(t) for t in meta["threads"])
+          and isinstance(meta.get("pages"), list) and 0 < len(meta["pages"]) <= 200
+          and all(isinstance(p, dict) and isinstance(p.get("cells"), list)
+                  and all(isinstance(c, list) and len(c) == 3 and all(isinstance(v, int) for v in c) for c in p["cells"])
+                  for p in meta["pages"]))
+    if not ok:
+        raise ValueError("not a pattern")
+
+
+def unpack(root, pattern_id, data) -> None:
+    """Puts a packed pattern in the library. Nothing but the files a pattern has is written."""
+    target = _folder(root, pattern_id)
+    building = Path(root) / f".{int(pattern_id)}"
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if sum(i.file_size for i in z.infolist()) > MAX_UNPACKED:
+                raise ValueError("that pattern is too large")
+            meta = json.loads(z.read("meta.json"))
+            _check(meta, str(pattern_id))
+            building.mkdir(parents=True)
+            _write(building / "meta.json", meta)
+            for name in ["chart.pdf", *(f"page-{n}.png" for n in range(len(meta["pages"])))]:
+                content = z.read(name)
+                if not content.startswith(b"%PDF" if name == "chart.pdf" else b"\x89PNG"):
+                    raise ValueError("not a pattern")
+                (building / name).write_bytes(content)
+        building.rename(target)
+    except (KeyError, zipfile.BadZipFile) as exc:
+        raise ValueError("not a pattern") from exc
+    finally:
+        shutil.rmtree(building, ignore_errors=True)
+
+
+def pattern_ids(root) -> set[str]:
+    """Every pattern folder, readable or not: a damaged one must not look like a deleted one."""
+    return {f.name for f in Path(root).glob("[0-9]*") if f.is_dir() and f.name.isdigit()}
+
+
+def progress_of(root, pattern_id) -> dict:
+    return _read(_folder(root, pattern_id) / "progress.json", {})

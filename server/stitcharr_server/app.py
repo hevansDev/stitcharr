@@ -27,7 +27,7 @@ from floss_matcher.key_page import with_key_page
 from floss_matcher import library
 from floss_matcher.page import build_page
 from floss_matcher.pdf_import import PdfImportError
-from floss_matcher.store import EMPTY, merge, normalise
+from floss_matcher.store import EMPTY, merge, merge_progress, normalise
 
 from stitcharr_server import auth, db
 
@@ -46,6 +46,7 @@ EVENTS = {"visit", "signin", "pdf"} | {"tab:" + t for t in (
     "match", "threads", "pattern", "palettes", "friends", "account")}
 MAX_SHADES = 5000  # how many different own-colour entries are kept, so nobody can fill the disk
 MAX_EXPORT = 25 * 1024 * 1024
+MAX_BUNDLE = 40 * 1024 * 1024
 MAX_FEEDBACK = 2000  # messages kept, so nobody can fill the disk
 DETAILS = ("screen", "window", "browser", "theme", "signed_in", "threads", "palettes", "errors")
 ACTIVE_DAYS = 30  # who is suggested as a friend
@@ -488,6 +489,63 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             return {"uri": library.page_uri(patterns(me), pattern_id, n)}
         except (ValueError, OSError):
             fail(404, "No such page.")
+
+    @app.get("/api/patterns/{pattern_id}/bundle")
+    def get_bundle(pattern_id: str, me=Depends(user)):
+        one_pattern(me, pattern_id)
+        try:
+            return Response(library.pack(patterns(me), pattern_id), media_type="application/zip")
+        except (ValueError, OSError):
+            fail(404, "That pattern's files are missing.")
+
+    @app.put("/api/patterns/{pattern_id}/bundle")
+    async def put_bundle(pattern_id: str, request: Request, me=Depends(user)):
+        """A pattern added on one of this person's devices, kept exactly as it was read there."""
+        data = await body_up_to(request, MAX_BUNDLE)
+        root = patterns(me)
+        have = library.pattern_ids(root)
+        if pattern_id in have:
+            return {}
+        if len(have) >= MAX_PATTERNS:
+            fail(409, f"You can keep {MAX_PATTERNS} patterns. Delete one first.")
+
+        def work():
+            try:
+                library.unpack(root, pattern_id, data)
+            except (ValueError, OSError):
+                fail(422, "That isn't a pattern.")
+            return {}
+
+        return await in_turn(work)
+
+    @app.post("/api/patterns/{pattern_id}/sync")
+    async def sync_progress(pattern_id: str, request: Request, me=Depends(user)):
+        """Merges one device's stitching into what the account has."""
+        raw = await body_up_to(request, 2 * MAX_PROGRESS)
+        try:
+            body = json.loads(raw)
+            mine, base = body["progress"], body.get("base")
+            if not isinstance(mine, dict):
+                raise TypeError
+        except (ValueError, TypeError, KeyError, AttributeError):
+            fail(422, "That isn't progress.")
+        one_pattern(me, pattern_id)
+
+        def work():
+            with pool.connection() as c:
+                # one merge at a time for each person
+                c.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (me["id"],))
+                theirs = library.progress_of(patterns(me), pattern_id)
+                try:
+                    merged = merge_progress(base, mine, theirs)
+                except TypeError:
+                    fail(422, "That isn't progress.")
+                if len(json.dumps(merged)) > MAX_PROGRESS:
+                    fail(413, "That is too large.")
+                library.save_progress(patterns(me), pattern_id, merged)
+            return {"progress": merged}
+
+        return await run_in_threadpool(work)
 
     @app.put("/api/patterns/{pattern_id}/progress")
     async def put_progress(pattern_id: str, request: Request, me=Depends(user)):

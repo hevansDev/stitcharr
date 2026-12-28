@@ -58,7 +58,7 @@ from each address.
 The website counts visits, screens opened and PDF imports by day, and keeps the
 number, name and colours of threads people add themselves. No account, cookie or
 address is stored with any of it. It's on unless someone turns it off on the
-Account tab, or their browser asks not to be tracked. The apps send none.
+Account tab, or their browser asks not to be tracked. The apps send none unless someone turns it on on their Account tab. The apps reach friends, profile and feedback through their sign-in; patterns and stitching progress sync through `/api/patterns`.
 
     docker compose -p stitcharr exec app python -m stitcharr_server.admin telemetry
 

@@ -24,7 +24,8 @@ from fastapi.responses import RedirectResponse  # noqa: E402
 from fastapi.routing import APIRoute  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from floss_matcher import sync  # noqa: E402
+from floss_matcher import library, sync  # noqa: E402
+from floss_matcher.page import build_page  # noqa: E402
 from stitcharr_server import admin, auth, db  # noqa: E402
 from stitcharr_server.app import create_app  # noqa: E402
 
@@ -463,8 +464,7 @@ def visit(browser, address, errors):
     context = browser.new_context()
     page = context.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("dialog", lambda d: d.accept("please" if d.type == "prompt" else None))
-
+    page.on("dialog", lambda d: errors.append("a browser pop-up, which the apps can't show: " + d.message))
     page.goto(address)
     return page
 
@@ -541,6 +541,8 @@ def test_in_a_browser(live, browser, tmp_path):
     ann.fill("#frq", "dmc 310")
     ann.press("#frq", "Enter")
     ann.click("#frfound [data-act=ask]")
+    ann.fill("dialog.ask input", "please")
+    ann.click("dialog.ask button[value=yes]")
     ann.wait_for_selector("#frfound >> text=Asked")
     ann.click("#frlist [data-act=stash]")
     ann.wait_for_selector(".fr-shade >> text=DMC 310")
@@ -601,3 +603,110 @@ def test_in_a_browser(live, browser, tmp_path):
     assert errors == []
     for page in (ann, bob, elsewhere):
         page.context.close()
+
+
+def signed_in_app(address, folder, name):
+    account = sync.Account(folder, address)
+    link = account.start_link()
+    with httpx_client(address) as browser:
+        sign_in(browser, name, then=link["code"])
+        browser.post(f"/api/device/{link['code']}/approve")
+    assert account.finish_link(link["secret"])
+    return account
+
+
+def app_sync(account, root):
+    answer = account.sync_patterns(root)
+    for i, _, merged in answer["progress"]:
+        library.save_progress(root, i, merged)
+    account.remember_patterns({i: merged for i, _, merged in answer["progress"]})
+    return answer
+
+
+def test_patterns_and_stitching_follow_the_account(live, tmp_path):
+    address, _ = live
+    laptop, phone = [signed_in_app(address, tmp_path / n, "ann") for n in ("laptop", "phone")]
+    here, there = tmp_path / "laptop" / "patterns", tmp_path / "phone" / "patterns"
+    here.mkdir(parents=True), there.mkdir(parents=True)
+    chart_pdf(tmp_path / "fox.pdf", [KEY, GRID])
+    meta = library.add_pattern(tmp_path / "fox.pdf", here)
+    i = meta["id"]
+    page = str(next(n for n, p in enumerate(meta["pages"]) if p["cells"]))
+    cells = [f"{c},{r}" for c, r, _ in meta["pages"][int(page)]["cells"]]
+    app_sync(laptop, here)
+    assert app_sync(phone, there)["changed"]
+    assert library.load_pattern(there, i)[0] == library.load_pattern(here, i)[0], "the same pattern, not a second reading of it"
+    assert library.page_uri(there, i, 0) == library.page_uri(here, i, 0)
+
+    library.save_progress(here, i, {"done": {page: [cells[0]]}, "subs": {"dmc|310": "dmc|666"}})
+    library.save_progress(there, i, {"done": {page: [cells[1]]}})
+    app_sync(laptop, here), app_sync(phone, there), app_sync(laptop, here)
+    for root in (here, there):
+        kept = library.progress_of(root, i)
+        assert kept["done"][page] == sorted(cells[:2]) and kept["subs"] == {"dmc|310": "dmc|666"}
+
+    library.delete_pattern(here, i)
+    app_sync(laptop, here)
+    assert app_sync(phone, there)["changed"] and not library.pattern_ids(there)
+    assert list((tmp_path / "phone" / "patterns-removed").iterdir()), "kept aside, in case it was a mistake"
+
+
+def test_a_pattern_from_a_device_is_checked_before_it_is_kept(world):
+    ann = world[0]("ann")
+    for body in (b"junk", b"PK\x05\x06" + bytes(18)):
+        assert ann.put("/api/patterns/123/bundle", content=body).status_code == 422
+    assert ann.get("/api/patterns").json() == []
+
+
+def test_the_apps_page_has_friends_through_the_app(live, browser, tmp_path):
+    address, _ = live
+    ann = signed_in_app(address, tmp_path / "ann", "ann")
+    bob = signed_in_app(address, tmp_path / "bob", "bob")
+    assert ann.request("POST", "/api/friends", {"username": "bob"})[0] == 200
+    assert bob.request("POST", "/api/friends/ann/accept")[0] == 200
+    bob.sync(stash(("dmc|666", 2)))
+    assert ann.request("GET", "https://elsewhere.example/api/friends")[0] == 400
+    assert ann.request("GET", "/api/../admin")[0] == 400
+
+    (tmp_path / "app.html").write_text(build_page(stash()), encoding="utf-8")
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto((tmp_path / "app.html").as_uri())
+    page.evaluate("window.__appSocial('ann')")
+
+    def pump():
+        for _ in range(10):
+            page.wait_for_timeout(100)
+            asked = page.evaluate("window.__apiTake()")
+            for r in json.loads(asked) if asked else []:
+                status, data = ann.request(r["method"], r["url"], r["body"], r["raw"])
+                page.evaluate("([i, s, d]) => window.__apiDone(i, s, d)", [r["id"], status, data])
+
+    page.click("[data-tab=friends]")
+    pump()
+    page.click("#frlist [data-act=stash]")
+    pump()
+    assert "666" in page.inner_text("#frstash")
+    page.click("#frstash [data-act=ask]")
+    page.fill("dialog.ask input", "please")
+    page.click("dialog.ask button[value=yes]")
+    pump()
+    assert bob.request("GET", "/api/requests")[1]["incoming"][0]["note"] == "please"
+    page.click("#fbopen")
+    page.fill("#fbtext", "from the app")
+    page.click("#fbsend")
+    pump()
+    assert "Thank you" in page.inner_text("#fbmsg")
+    assert not errors
+
+
+def test_the_apps_page_works_where_browser_storage_is_refused(browser, tmp_path):
+    (tmp_path / "app.html").write_text(build_page(stash()), encoding="utf-8")
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script("Object.defineProperty(window, 'localStorage', {get() { throw new Error('refused'); }})")
+    page.goto((tmp_path / "app.html").as_uri())
+    page.evaluate("window.__appSocial(null)")
+    assert page.is_visible("#fbopen") and not errors
