@@ -262,7 +262,7 @@ function applyCustom(){
  st.custom.forEach(c=>{const[b,num]=c.k.split('|'),h=c.colours[Math.floor((c.colours.length-1)/2)];let t=find(b,num);
   if(t)changedByCustom.push([t,{h:t.h,multi:t.multi,n:t.n,lab:t.lab,mine:false}]);else{t={b,c:num.toUpperCase()===num?num:num,n:'',refs:[],real:false};T.push(t);changedByCustom.push([t,null])}
   Object.assign(t,{h,multi:c.colours.length>1?c.colours:false,lab:lab(h),mine:true,n:window.t('stash.your_colours',{name:c.name||window.t('stash.own_thread')})})})}
-function saveColl(){window.__collJSON=JSON.stringify({v:2,sort:st.sort,items:st.coll.map(k=>({k,t:st.dates[k]??null,q:st.qty[k]??1,l:st.loc[k]??null})),patterns:st.patterns,custom:st.custom.length?st.custom:undefined,cols:st.boxes[0].cols,rows:st.boxes[0].rows,per:st.boxes[0].per,spare:st.spare,nbox:st.boxes.length,boxes:st.boxes,showde:!!st.showDE,theme:st.theme,addbrand:st.addBrand||'',layout:st.layout});if(typeof renderMap==='function')renderMap()}
+function saveColl(){trimSlots();window.__collJSON=JSON.stringify({v:2,sort:st.sort,items:st.coll.map(k=>({k,t:st.dates[k]??null,q:st.qty[k]??1,l:st.loc[k]??null})),patterns:st.patterns,custom:st.custom.length?st.custom:undefined,cols:st.boxes[0].cols,rows:st.boxes[0].rows,per:st.boxes[0].per,spare:st.spare,nbox:st.boxes.length,boxes:st.boxes,showde:!!st.showDE,theme:st.theme,addbrand:st.addBrand||'',layout:st.layout});if(typeof renderMap==='function')renderMap()}
 const have=k=>st.coll.includes(k)&&(st.qty[k]??1)>0;
 const sk=k=>t('count.skeins',{n:st.qty[k]??1});
 const find=(b,c)=>{c=String(c).trim().toLowerCase().replace(/^0+(?=\d)/,'');return T.find(t=>t.b===b&&t.c.toLowerCase().replace(/^0+(?=\d)/,'')===c)};
@@ -297,16 +297,21 @@ function syncBrand(){document.querySelectorAll('#brand .control-item').forEach(a
 // Where a newly added thread goes under the layout you applied: next to its neighbour in that layout's order,
 // in the first free place, so nothing that is already filed moves.
 function placeNew(k){
- const L=st.layout;if(!L||!L.auto||st.loc[k]||!st.coll.includes(k))return null;
- const order=planOrder(L.mode),idx=order.findIndex(x=>x.k===k);if(idx<0)return null;
- const used=new Set(st.coll.filter(x=>x!==k&&st.loc[x]).map(x=>st.loc[x].b+'|'+st.loc[x].s));
+ const L=st.layout;if(!L||!L.auto||!st.coll.includes(k))return null;
+ const want=Math.max(1,st.qty[k]??1);let added=null;
+ while(slots(k).length<want){const at=freeSlot(k,L.mode);if(!at)return false;
+  if(st.loc[k])(st.loc[k].more=st.loc[k].more||[]).push(at);else st.loc[k]=at;added=at}
+ return added}
+function freeSlot(k,mode){
+ const order=planOrder(mode),idx=order.findIndex(x=>x.k===k);if(idx<0)return null;
+ const used=new Set(st.coll.flatMap(slots).map(x=>x.b+'|'+x.s));
  const flat=[];for(let b=1;b<=st.boxes.length;b++)comps(b).forEach(m=>flat.push([b,m.ci]));
- let start=0,nb=null;
+ let start=0,nb=st.loc[k]?slots(k)[slots(k).length-1]:null;
  for(let d=1;d<order.length&&!nb;d++)for(const j of [idx-d,idx+d]){const x=order[j];if(x&&st.loc[x.k]){nb=st.loc[x.k];break}}
  if(nb&&nb.b<=st.boxes.length){const ci=slotInfo(nb.s,nb.b).ci;const f=flat.findIndex(c=>c[0]===nb.b&&c[1]===ci);if(f>=0)start=f}
  for(let d=0;d<flat.length;d++)for(const f of d?[start+d,start-d]:[start]){const c=flat[f];if(!c)continue;
-  for(const s of slotsOf(c[0],compOf(c[0],c[1])))if(!used.has(c[0]+'|'+s)){st.loc[k]={b:c[0],s};return st.loc[k]}}
- return false}
+  for(const s of slotsOf(c[0],compOf(c[0],c[1])))if(!used.has(c[0]+'|'+s))return{b:c[0],s}}
+ return null}
 function placeAll(keys){const out=keys.map(k=>[k,placeNew(k)]).filter(x=>x[1]!==null);
  const ok=out.filter(x=>x[1]),no=out.filter(x=>x[1]===false);
  const el=$('tnote');if(!el)return;
@@ -353,11 +358,19 @@ const slotsOf=(b,m,per)=>{const full=boxOf(b).per;return m.cells.flatMap(cell=>A
 const slotInfo=(sl,b)=>{const g=boxOf(b),cell=Math.floor((sl-1)/g.per),m=compOf(b,cell),i=Math.max(0,m.cells.indexOf(cell));return{comp:compLabel(m.ci,b),pos:i*g.per+(sl-1)%g.per+1,ci:m.ci,size:m.size}};
 const locOrder=l=>{if(!l)return 1e12;const n=slotInfo(l.s,l.b);return l.b*1e8+n.ci*1e4+n.pos};
 const capacity=b=>{const g=boxOf(b);return g.cols*g.rows*g.per};
-const locText=k=>{const l=st.loc[k];if(!l)return'';const n=slotInfo(l.s,l.b);return t('boxes.location',{box:l.b,compartment:n.comp,position:n.pos})};
-const locCode=k=>{const l=st.loc[k];if(!l)return'';const n=slotInfo(l.s,l.b);return l.b+'·'+n.comp+'·'+n.pos};
+const locText=k=>places(k).map(p=>t('boxes.location',p)).join('; ');
+const locCode=k=>places(k).map(p=>p.box+'·'+p.compartment+'·'+p.position).join('; ');
 const locSuf=k=>st.loc[k]?' · '+locText(k):'';
 const locSmall=k=>st.loc[k]&&have(k)?`<small class="locn">${esc(locText(k))}</small>`:'';
-const slotOwner=(b,sl,except)=>st.coll.find(k=>k!==except&&st.loc[k]&&st.loc[k].b===b&&st.loc[k].s===sl);
+// A location is the first skein's slot, with one more in `more` for each other skein that has been given one.
+const slots=k=>{const l=st.loc[k];return l?[l,...(l.more||[])]:[]};
+const inBox=(k,b)=>slots(k).some(x=>x.b===b);
+const slotOwner=(b,sl,except)=>st.coll.find(k=>k!==except&&slots(k).some(x=>x.b===b&&x.s===sl));
+// Skeins used up give their slots back; the first stays as the thread's home.
+function trimSlots(){st.coll.forEach(k=>{const l=st.loc[k];if(!l||!l.more)return;const keep=Math.max(0,(st.qty[k]??1)-1);if(l.more.length>keep)l.more=l.more.slice(0,keep);if(!l.more.length)delete l.more})}
+// "A1 #1, 2" for skeins side by side, one entry per compartment.
+function places(k){const by=new Map();slots(k).forEach(x=>{const n=slotInfo(x.s,x.b),id=x.b+'|'+n.comp;if(!by.has(id))by.set(id,{box:x.b,compartment:n.comp,at:[]});by.get(id).at.push(n.pos)});
+ return[...by.values()].map(p=>({...p,position:p.at.sort((a,z)=>a-z).join(', ')}))}
 function nextFree(){for(let b=1;b<=99;b++)for(let sl=1;sl<=capacity(b);sl++)if(!slotOwner(b,sl)){const n=slotInfo(sl,b);return{b,comp:n.comp,pos:n.pos}}return{b:1,comp:'A1',pos:1}}
 function parseLoc(b,compTxt,pos){const m=String(compTxt).trim().toUpperCase().match(/^([A-Z])(\d+)$/);if(!m)return null;
  if(!(b>=1&&b<=99))return null;const g=boxOf(b),r=m[1].charCodeAt(0)-65,c=+m[2]-1;if(!(r>=0&&r<g.rows&&c>=0&&c<g.cols&&pos>=1))return null;
@@ -392,7 +405,7 @@ function locClick(e){const g=a=>e.target.closest(a);
   if(!L){if(!(b>=1&&b<=99))st.locErr=t('boxes.box_range');else{const g=boxOf(b);const at=String(comp).trim().toUpperCase().match(/^([A-Z])(\d+)$/),r=at?at[1].charCodeAt(0)-65:-1,c=at?+at[2]-1:-1;
    const known=r>=0&&r<g.rows&&c>=0&&c<g.cols,v={box:b,last:compLabel(g.cols*g.rows-1,b),max:known?compOf(b,r*g.cols+c).size:g.per,compartment:known?at[0]:''};st.locErr=known?t('boxes.range_in',v):t('boxes.range',v)}renderThreads();return true}
   const o=slotOwner(L.b,L.s,st.editLoc);if(o){const[ob,oc]=o.split('|');st.locErr=t('boxes.spot_taken',{thread:bn(ob)+' '+oc});renderThreads();return true}
-  st.loc[st.editLoc]=L;st.editLoc=null;st.editVals=null;st.locErr='';saveColl();renderThreads();renderMatch();return true}
+  const others=(st.loc[st.editLoc]?.more||[]).filter(x=>x.b!==L.b||x.s!==L.s);st.loc[st.editLoc]=others.length?{...L,more:others}:L;st.editLoc=null;st.editVals=null;st.locErr='';saveColl();renderThreads();renderMatch();return true}
  return false}
 function mapMatch(k,tq){if(!tq)return false;const[b,c]=k.split('|'),f=find(b,c);return[b,c,b+' '+c,f?f.n:'',f?nameOf(f):'',st.loc[k]?locText(k):''].join(' ').toLowerCase().includes(tq)}
 function renderMap(){const det=$('mapmenu');if(!det)return;const tq=($('tfind').value||'').trim().toLowerCase();
@@ -400,10 +413,10 @@ function renderMap(){const det=$('mapmenu');if(!det)return;const tq=($('tfind').
  $('mapsum').textContent=tq?(hits.length?t('boxes.found',{n:hits.length}):t('boxes.none_placed')):'';
  if(!det.open)return;const out=$('mapout');
  const empty=placed.length?'':`<div class="note" style="padding:8px 0">${t('boxes.no_locations')}</div>`;
- const occ={};placed.forEach(k=>{occ[st.loc[k].b+'|'+st.loc[k].s]=k});
- const nBox=Math.max(st.boxes.length,...placed.map(k=>st.loc[k].b));let html=empty;
+ const occ={};placed.forEach(k=>slots(k).forEach(x=>{occ[x.b+'|'+x.s]=k}));
+ const nBox=Math.max(st.boxes.length,...placed.flatMap(k=>slots(k).map(x=>x.b)));let html=empty;
  if(tq){html+='<div class="src" style="padding:6px 0">'+(hits.length?'<b>'+t('boxes.placed_matches',{n:hits.length})+'</b>'+hits.slice(0,12).map(k=>{const[b,c]=k.split('|'),f=find(b,c);return'<small>'+esc(bn(b)+' '+c+(f&&nameOf(f)?' · '+nameOf(f):'')+' · '+locText(k))+'</small>'}).join('')+(hits.length>12?'<small>'+t('boxes.and_more',{n:hits.length-12})+'</small>':''):'<b>'+t('boxes.none_located',{query:esc(tq)})+'</b>')+(unplaced.length?'<small>'+t('boxes.unplaced_matches',{n:unplaced.length})+'</small>':'')+'</div>'}
- for(let b=1;b<=nBox;b++){const g=boxOf(b),n=placed.filter(k=>st.loc[k].b===b).length,per=g.per;
+ for(let b=1;b<=nBox;b++){const g=boxOf(b),n=placed.filter(k=>inBox(k,b)).length,per=g.per;
   const merging=mergingAt(b,'map'),pick=merging?st.mergePick:null;
   const cells=comps(b).map(m=>{const ci=m.ci;let any=false,hitC=false;
    const segs=slotsOf(b,m).map((sl,p)=>{const k=occ[b+'|'+sl];if(!k)return'<b class="x"></b>';any=true;
@@ -460,9 +473,9 @@ function describeBoxes(){return st.types.map(x=>t('boxes.describe',{boxes:x.n,co
 function plan(){const mode=$('bmode').value,order=planOrder(mode),split=$('bsplit').checked&&mode!=='brand-num',found=[],comps_=comps;let cur=null,bx=1,ci=-1;
  // Fill compartments box by box, each using that box's own grid and size. Boxes beyond the ones you have reuse the last box's shape.
  const nextComp=fam=>{ci++;if(ci>=comps_(bx).length){bx++;ci=0}const m=comps_(bx)[ci],slots=slotsOf(bx,m,effPer(bx));const c={fam,items:[],b:bx,ci:m.ci,slots,per:slots.length,label:compLabel(m.ci,bx)};found.push(c);return c};
- order.forEach(x=>{if(!cur||cur.items.length>=cur.per||(split&&cur.fam!==x.fam))cur=nextComp(x.fam);cur.items.push(x)});
- const boxes=found.length?bx:0,have=st.boxes.length;return{comps:found,order,boxes,have,over:Math.max(0,boxes-have)}}
-function renderPlan(confirm){const{comps,order,boxes,have,over}=plan();const out=$('bplanout');
+ let skeins=0;order.forEach(x=>{for(let n=0;n<Math.max(1,st.qty[x.k]??1);n++){if(!cur||cur.items.length>=cur.per||(split&&cur.fam!==x.fam))cur=nextComp(x.fam);cur.items.push(x);skeins++}});
+ const boxes=found.length?bx:0,have=st.boxes.length;return{comps:found,order,skeins,boxes,have,over:Math.max(0,boxes-have)}}
+function renderPlan(confirm){const{comps,order,skeins,boxes,have,over}=plan();const out=$('bplanout');
  const undo=st.locUndo?`<div class="src" style="padding:8px 0 8px 10px;border-left:4px solid #007aff"><b>${t('boxes.applied')}</b> <button class="mini" data-bact="undo" style="margin-left:6px">${t('boxes.undo_layout')}</button></div>`:'';
  if(!order.length){out.innerHTML=undo+`<div class="note" style="padding:8px 0">${t('boxes.add_first')}</div>`;return}
  const nm=x=>bn(x.b)+' '+x.c;let lines='';st.planOpen=st.planOpen||{};
@@ -482,9 +495,10 @@ function renderPlan(confirm){const{comps,order,boxes,have,over}=plan();const out
  const act=confirm?`<div class="src" style="border-left:4px solid #ff3b30;padding-left:10px;margin-top:8px"><b>${t('common.sure')}</b><small>${placed?t('boxes.overwrite',{n:placed,total:order.length}):t('boxes.set_all',{n:order.length})} ${t('boxes.apply_warning')}</small><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-negative btn-block" data-bact="yes" style="margin:0">${t('boxes.apply_yes')}</button><button class="btn btn-outlined btn-block" data-bact="no" style="margin:0">${t('common.cancel')}</button></div></div>`
   :`<button class="btn btn-primary btn-block" data-bact="ask" style="margin:8px 0 0">${t('boxes.apply')}</button>`;
  const free=st.boxes.reduce((a,g,i)=>a+boxComps(i+1).length,0)-comps.length;
- out.innerHTML=undo+`<div class="src" style="padding:10px 0"><b>${t('boxes.summary',{threads:t('boxes.use_threads',{n:order.length}),compartments:t('boxes.use_compartments',{n:comps.length}),boxes:t('boxes.use_boxes',{n:boxes})})}</b><small>${t('boxes.your_boxes',{boxes:esc(describeBoxes())})}${st.spare?` (${t('boxes.spare_left',{count:st.spare})})`:''}. ${t('boxes.one_bobbin')}</small></div>`+(over?`<div class="src" style="border-left:4px solid #ff3b30;padding:8px 0 8px 10px"><b>${t('boxes.wont_fit',{n:have})}</b><small>${t('boxes.needs',{count:boxes,have})}</small></div>`:`<div class="src" style="padding:4px 0"><small>${t('boxes.fits',{n:have,free:t('boxes.free',{n:free})})}</small></div>`)+lines+act}
+ out.innerHTML=undo+`<div class="src" style="padding:10px 0"><b>${t('boxes.summary',{threads:t('boxes.use_skeins',{n:skeins}),compartments:t('boxes.use_compartments',{n:comps.length}),boxes:t('boxes.use_boxes',{n:boxes})})}</b><small>${t('boxes.your_boxes',{boxes:esc(describeBoxes())})}${st.spare?` (${t('boxes.spare_left',{count:st.spare})})`:''}. ${t('boxes.one_bobbin')}</small></div>`+(over?`<div class="src" style="border-left:4px solid #ff3b30;padding:8px 0 8px 10px"><b>${t('boxes.wont_fit',{n:have})}</b><small>${t('boxes.needs',{count:boxes,have})}</small></div>`:`<div class="src" style="padding:4px 0"><small>${t('boxes.fits',{n:have,free:t('boxes.free',{n:free})})}</small></div>`)+lines+act}
 function applyPlan(){const{comps}=plan();st.locUndo=JSON.parse(JSON.stringify(st.loc));st.layoutUndo=st.layout?{...st.layout}:null;st.layout={mode:$('bmode').value,split:$('bsplit').checked,auto:$('bauto').checked};syncAuto();
- comps.forEach(c=>c.items.forEach((x,i)=>{st.loc[x.k]={b:c.b,s:c.slots[i]}}));
+ const given=new Set();comps.forEach(c=>c.items.forEach((x,i)=>{const at={b:c.b,s:c.slots[i]};
+  if(given.has(x.k))(st.loc[x.k].more=st.loc[x.k].more||[]).push(at);else{given.add(x.k);st.loc[x.k]=at}}));
  st.sort='loc';$('tsort').value='loc';st.boxFilter='all';st.editLoc=null;saveColl();renderThreads();renderMatch();renderPlan(false)}
 $('bplan').onclick=()=>renderPlan(false);
 const bxTip=e=>{const s=e.target.closest&&e.target.closest('[data-tip]');if(!s)return;const cap=s.closest('.bx').querySelector('.bxcap');if(cap)cap.textContent=s.dataset.tip};
@@ -599,7 +613,7 @@ function addThreads(text){picks=[];const parts=text.split(/[,;\n]+/).map(x=>x.tr
  renderThreads()}
 $('tadd').onclick=()=>{addThreads($('tin').value);$('tin').value='';keepFocus('tin')};
 $('tin').onkeydown=e=>{if(e.key==='Enter'){addThreads($('tin').value);$('tin').value='';keepFocus('tin')}};
-$('tres').onclick=e=>{if(locClick(e))return;const q=e.target.closest('[data-q]');if(q){const v=q.dataset.q,i=v.lastIndexOf('|'),k=v.slice(0,i);st.qty[k]=Math.max(0,Math.min(999,(st.qty[k]??1)+ +v.slice(i+1)));saveColl();renderThreads();return}
+$('tres').onclick=e=>{if(locClick(e))return;const q=e.target.closest('[data-q]');if(q){const v=q.dataset.q,i=v.lastIndexOf('|'),k=v.slice(0,i);st.qty[k]=Math.max(0,Math.min(999,(st.qty[k]??1)+ +v.slice(i+1)));trimSlots();if(+v.slice(i+1)>0)placeAll([k]);saveColl();renderThreads();return}
  const r=e.target.closest('[data-rm]');if(r)toggleOwn(r.dataset.rm)};
 $('tclr').onclick=()=>{const n=st.coll.length;$('tclrq').textContent=t('stash.remove_count',{n});$('tclrundo').hidden=true;$('tclrask').hidden=false;$('tclryes').focus({preventScroll:true})};
 $('tclrno').onclick=()=>{$('tclrask').hidden=true;$('tclr').focus()};
@@ -736,7 +750,7 @@ document.querySelector('.bar-tab').onclick=e=>{const a=e.target.closest('.tab-it
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+a.dataset.tab));
  $('ttl').textContent=a.querySelector('.tab-label').textContent;window.scrollTo(0,0);document.querySelector('.content').scrollTop=0;$('totop').hidden=true;if(a.dataset.tab==='palettes'&&$('ptxt').value.trim())runPattern()};
 function loadState(S){st.custom=cleanCustom(S.custom);applyCustom();const items=Array.isArray(S.items)?S.items:[];st.coll=[];st.dates={};st.qty={};st.loc={};
- items.forEach(x=>{const k=typeof x==='string'?x:x&&x.k;if(typeof k==='string'&&k.includes('|')&&!st.coll.includes(k)){st.coll.push(k);st.dates[k]=(x&&typeof x==='object'&&typeof x.t==='number')?x.t:null;st.qty[k]=(x&&typeof x==='object'&&Number.isInteger(x.q)&&x.q>=0)?Math.min(999,x.q):1;const l=x&&typeof x==='object'?x.l:null;if(l&&Number.isInteger(l.b)&&Number.isInteger(l.s)&&l.b>=1&&l.s>=1)st.loc[k]={b:l.b,s:l.s}}});
+ items.forEach(x=>{const k=typeof x==='string'?x:x&&x.k;if(typeof k==='string'&&k.includes('|')&&!st.coll.includes(k)){st.coll.push(k);st.dates[k]=(x&&typeof x==='object'&&typeof x.t==='number')?x.t:null;st.qty[k]=(x&&typeof x==='object'&&Number.isInteger(x.q)&&x.q>=0)?Math.min(999,x.q):1;const l=x&&typeof x==='object'?x.l:null;if(l&&Number.isInteger(l.b)&&Number.isInteger(l.s)&&l.b>=1&&l.s>=1){st.loc[k]={b:l.b,s:l.s};const more=(Array.isArray(l.more)?l.more:[]).filter(x=>x&&Number.isInteger(x.b)&&Number.isInteger(x.s)&&x.b>=1&&x.s>=1).map(x=>({b:x.b,s:x.s}));if(more.length)st.loc[k].more=more}}});
  if(sorters[S.sort])st.sort=S.sort;
  const ok=(v,lo,hi,d)=>Number.isInteger(v)&&v>=lo&&v<=hi?v:d;const okB=g=>g&&typeof g==='object'&&ok(g.cols,1,30,0)&&ok(g.rows,1,26,0)&&ok(g.per,1,50,0);
  let bl=Array.isArray(S.boxes)?S.boxes.filter(okB).slice(0,99).map(g=>({cols:g.cols,rows:g.rows,per:g.per,...(Array.isArray(g.merges)&&g.merges.length?{merges:g.merges}:{})})):[];

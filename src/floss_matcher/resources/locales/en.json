@@ -288,9 +288,9 @@
   "boxes.apply_warning": "Locations you entered by hand will be replaced. You can undo straight afterwards with Undo layout. Nothing moves in your boxes until you re-file them.",
   "boxes.apply_yes": "Yes, overwrite and apply",
   "boxes.apply": "Apply this layout…",
-  "boxes.use_threads": {
-    "one": "{n} thread use",
-    "other": "{n} threads use"
+  "boxes.use_skeins": {
+    "one": "{n} skein uses",
+    "other": "{n} skeins use"
   },
   "boxes.use_compartments": {
     "one": "{n} compartment",
@@ -315,7 +315,7 @@
   },
   "boxes.your_boxes": "Your boxes: {boxes}",
   "boxes.spare_left": "{count} left spare per compartment",
-  "boxes.one_bobbin": "One bobbin per thread, however many skeins.",
+  "boxes.one_bobbin": "One slot for each skein.",
   "boxes.needs": "This layout needs {count}. Untick “New compartment for each colour family”, lower Spare, or add more boxes. Boxes beyond {have} are shown anyway, using the same shape as your last box.",
   "boxes.type_field": "Box type {number}: {field}",
   "boxes.type": "Box type {number}",

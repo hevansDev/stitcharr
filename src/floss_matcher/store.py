@@ -13,6 +13,10 @@ EMPTY = {"v": 2, "sort": "date-new", "items": [], "patterns": [], "cols": 6, "ro
 CUSTOM_KEY = re.compile(r"(dmc|anchor|cosmo|madeira)\|[a-z0-9]{1,12}")
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
+def _is_slot(x) -> bool:
+    return isinstance(x, dict) and all(isinstance(x.get(n), int) and not isinstance(x.get(n), bool) and x[n] >= 1 for n in ("b", "s"))
+
+
 def normalise(data) -> dict:
     """Accept the original format (a plain list of "brand|number" strings) or
     the v2 format, and return v2. Nothing is ever discarded: entries from the
@@ -30,10 +34,11 @@ def normalise(data) -> dict:
             q = x.get("q")
             q = min(int(q), 999) if isinstance(q, int) and not isinstance(q, bool) and q >= 0 else 1
             loc = x.get("l")
-            if not (isinstance(loc, dict) and all(isinstance(loc.get(n), int) and not isinstance(loc.get(n), bool) and loc[n] >= 1 for n in ("b", "s"))):
+            if not _is_slot(loc):
                 loc = None
             else:
-                loc = {"b": loc["b"], "s": loc["s"]}
+                more = [{"b": x["b"], "s": x["s"]} for x in loc.get("more") or [] if _is_slot(x)][:max(0, q - 1)]
+                loc = {"b": loc["b"], "s": loc["s"], **({"more": more} if more else {})}
             items.append({"k": x["k"], "t": t if isinstance(t, (int, float)) else None, "q": q, "l": loc})
     patterns = [
         {"id": q.get("id"), "name": q["name"], "text": q["text"], "brand": q.get("brand", "dmc")}
@@ -138,10 +143,16 @@ def merge(base, mine, theirs) -> dict:
     taken = set()
     for n, item in enumerate(items):  # two devices may have filed different threads in one slot
         if item["l"]:
-            slot = (item["l"]["b"], item["l"]["s"])
-            if slot in taken:
-                items[n] = dict(item, l=None)
-            taken.add(slot)
+            free = []
+            for x in [item["l"], *item["l"].get("more", [])]:
+                slot = (x["b"], x["s"])
+                if slot not in taken:
+                    free.append({"b": x["b"], "s": x["s"]})
+                    taken.add(slot)
+            loc = None
+            if free:
+                loc = {**free[0], **({"more": free[1:]} if free[1:] else {})}
+            items[n] = dict(item, l=loc)
     patterns = list(three(by(base["patterns"], "name"), by(mine["patterns"], "name"), by(theirs["patterns"], "name")).values())
     own = three(*(by(x.get("custom", []), "k") for x in (base, mine, theirs)))
     out = dict(theirs, items=items, patterns=patterns, custom=list(own.values()))
