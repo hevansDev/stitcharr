@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-from floss_matcher import library
+from floss_matcher import i18n, library
 
 SERVER = "https://stitcharr.com"
 
@@ -60,7 +60,7 @@ class Account:
         tmp.replace(self.folder / name)
 
     def _call(self, path, body=None) -> dict:
-        headers = {"X-Stitcharr": "1", "Content-Type": "application/json", "User-Agent": "Stitcharr"}
+        headers = {"X-Stitcharr": "1", "Content-Type": "application/json", "User-Agent": "Stitcharr", "Accept-Language": i18n.current}
         if self.token:
             headers["Cookie"] = f"stitcharr={self.token}"
         request = urllib.request.Request(self.server + path, data=None if body is None else json.dumps(body).encode(),
@@ -72,21 +72,21 @@ class Account:
         except urllib.error.HTTPError as exc:
             if exc.code == 401:
                 self.sign_out_locally()
-                raise SyncError("Signed out. Sign in again to carry on syncing.") from exc
+                raise SyncError(i18n.t("error.signed_out_sync")) from exc
             try:
                 detail = json.loads(exc.read())["detail"]
             except Exception:
-                detail = f"the server answered {exc.code}"
-            raise SyncError(f"Couldn't sync: {detail}") from exc
+                detail = i18n.t("error.server_answered", code=exc.code)
+            raise SyncError(i18n.t("error.sync", reason=detail)) from exc
         except (OSError, ValueError) as exc:
-            raise SyncError("Couldn't reach stitcharr.com. Your changes are safe here and will sync later.") from exc
+            raise SyncError(i18n.t("error.offline_changes")) from exc
 
     def request(self, method, path, body=None, raw=False):
         """A request the page asked for, sent with this device's sign-in. Returns (status, data);
         status 0 means the server wasn't reached."""
         if method not in ("GET", "POST", "PUT", "DELETE") or not re.fullmatch(r"/api/[A-Za-z0-9_/%?=&.,|:+-]*", str(path)) or ".." in path:
-            return 400, {"detail": "That request isn't allowed."}
-        headers = {"X-Stitcharr": "1", "User-Agent": "Stitcharr"}
+            return 400, {"detail": i18n.t("error.request_refused")}
+        headers = {"X-Stitcharr": "1", "User-Agent": "Stitcharr", "Accept-Language": i18n.current}
         if self.token:
             headers["Cookie"] = f"stitcharr={self.token}"
         data = None
@@ -114,7 +114,7 @@ class Account:
             return status, {}
 
     def _bytes(self, method, path, data=None) -> bytes:
-        headers = {"X-Stitcharr": "1", "User-Agent": "Stitcharr", "Cookie": f"stitcharr={self.token}"}
+        headers = {"X-Stitcharr": "1", "User-Agent": "Stitcharr", "Accept-Language": i18n.current, "Cookie": f"stitcharr={self.token}"}
         request = urllib.request.Request(self.server + path, data=data, headers=headers, method=method)
         try:
             context = _context() if self.server.startswith("https:") else None
@@ -124,10 +124,10 @@ class Account:
             try:
                 detail = json.loads(exc.read())["detail"]
             except Exception:
-                detail = f"the server answered {exc.code}"
-            raise SyncError(f"Couldn't sync a pattern: {detail}") from exc
+                detail = i18n.t("error.server_answered", code=exc.code)
+            raise SyncError(i18n.t("error.sync_pattern", reason=detail)) from exc
         except OSError as exc:
-            raise SyncError("Couldn't reach stitcharr.com. Your patterns are safe here and will sync later.") from exc
+            raise SyncError(i18n.t("error.offline_patterns")) from exc
 
     def sync_patterns(self, root) -> dict:
         """Brings this device's patterns and the account's into line. Returns
@@ -183,7 +183,7 @@ class Account:
         """{"secret", "code", "url"}: open the url, show the code, then poll with the secret."""
         link = self._call("/api/device", {})
         if not str(link.get("url", "")).startswith(self.server + "/link/"):
-            raise SyncError("The server sent an unexpected sign-in address.")
+            raise SyncError(i18n.t("error.bad_sign_in_address"))
         return link
 
     def finish_link(self, secret) -> bool:

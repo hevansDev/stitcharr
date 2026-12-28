@@ -25,7 +25,8 @@ from pydantic import BaseModel, Field
 
 from floss_matcher.key_page import with_key_page
 from floss_matcher import library
-from floss_matcher.page import build_page
+from floss_matcher import i18n
+from floss_matcher.page import build_page, i18n_script
 from floss_matcher.pdf_import import PdfImportError
 from floss_matcher.store import EMPTY, merge, merge_progress, normalise
 
@@ -65,7 +66,11 @@ HEADERS = {
 def plain_page(body: str) -> str:
     """The small page for approving an app or an invitation."""
     page = (STATIC / "link.html").read_text(encoding="utf-8").replace("{{BODY}}", body)
-    return page.replace("/static/web.css", asset("web.css")).replace("/static/link.js", asset("link.js"))
+    page = page.replace("/static/web.css", asset("web.css")).replace("/static/link.js", asset("link.js"))
+    language = i18n.asked.get() or i18n.DEFAULT
+    if language != i18n.DEFAULT:
+        page = page.replace('lang="en-GB"', f'lang="{language}"')
+    return page.replace("{{I18N}}", i18n_script(language))
 
 
 class Secret(BaseModel):
@@ -132,6 +137,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
+        i18n.asked.set(i18n.choose(request.headers.get("accept-language", "")))
         # Another site can't add this header without a preflight, which is never granted.
         if secure_cookie and request.headers.get("x-forwarded-proto") == "http":
             response = RedirectResponse(f"https://{request.headers.get('host', '')}{request.url.path}", 308)
@@ -160,7 +166,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             return found
 
     def user(found=Depends(signed_in)):
-        return found or fail(401, "Please sign in.")
+        return found or fail(401, i18n.t("error.sign_in"))
 
     def new_session(c, user_id) -> str:
         token = auth.new_token()
@@ -189,7 +195,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         async for chunk in request.stream():
             data += chunk
             if len(data) > limit:
-                fail(413, "That is too large.")
+                fail(413, i18n.t("error.too_large"))
         return bytes(data)
 
     def patterns(me) -> Path:
@@ -211,7 +217,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             "SELECT u.id FROM users u JOIN friendships f ON f.accepted AND "
             "((f.requester = u.id AND f.addressee = %(me)s) OR (f.addressee = u.id AND f.requester = %(me)s)) "
             "WHERE u.username = %(name)s", {"me": me["id"], "name": username.lower()}).fetchone()
-        return row["id"] if row else fail(404, "You aren't friends with anyone by that name.")
+        return row["id"] if row else fail(404, i18n.t("error.not_friends"))
 
     def friend_names(c, me):
         return c.execute(
@@ -222,13 +228,14 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     # ---------- pages ----------
 
     @app.get("/", response_class=HTMLResponse)
-    def index(found=Depends(signed_in)):
+    def index(request: Request, found=Depends(signed_in)):
         """The same page for everyone. Without an account, the browser keeps the data."""
         state, rev = None, 0
         if found:
             with pool.connection() as c:
                 rev, state = saved(c, found["id"])
-        page = build_page(dict(state, library=library.list_patterns(patterns(found))) if found else None)
+        language = i18n.choose(request.headers.get("accept-language", ""))
+        page = build_page(dict(state, library=library.list_patterns(patterns(found))) if found else None, language)
         web = json.dumps({"rev": rev, "username": found["username"] if found else None, "state": state,
                           "providers": {k: p["name"] for k, p in providers.items()}}).replace("<", "\\u003c")
         extra = (f'<link rel="stylesheet" href="{asset("web.css")}">'
@@ -250,7 +257,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
 
     @app.get("/auth/{provider}")
     def begin(provider: str, then: str = ""):
-        chosen = providers.get(provider) or fail(404, "That sign-in isn't set up.")
+        chosen = providers.get(provider) or fail(404, i18n.t("error.no_provider"))
         state, verifier = auth.new_token(), auth.new_token()
         redirect = f"{public_url}/auth/{provider}/callback"
         response = RedirectResponse(auth.authorize_url(chosen, redirect, state, verifier), 303)
@@ -261,7 +268,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
 
     @app.get("/auth/{provider}/callback")
     def finish(provider: str, request: Request, code: str = "", state: str = ""):
-        chosen = providers.get(provider) or fail(404, "That sign-in isn't set up.")
+        chosen = providers.get(provider) or fail(404, i18n.t("error.no_provider"))
         kept = request.cookies.get("signin", "").split(".")
         if len(kept) != 3 or not code or not secrets.compare_digest(kept[0].encode(), state.encode()):
             return RedirectResponse("/?signin=failed", 303)
@@ -291,7 +298,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     @app.post("/api/device")
     def start_device(request: Request):
         if not links.allow(caller(request)):
-            fail(429, "Too many tries. Wait a while and try again.")
+            fail(429, i18n.t("error.too_many_tries"))
         secret = auth.new_token()
         code = "".join(secrets.choice("BCDFGHJKLMNPQRSTVWXZ23456789") for _ in range(8))
         with pool.connection() as c:
@@ -306,7 +313,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             row = c.execute("SELECT d.user_id, u.username FROM devices d LEFT JOIN users u ON u.id = d.user_id "
                             "WHERE d.secret_hash = %s AND d.expires > now()", (auth.digest(form.secret),)).fetchone()
             if not row:
-                fail(410, "That sign-in has expired. Start again.")
+                fail(410, i18n.t("error.sign_in_expired"))
             if row["user_id"] is None:
                 return {"token": None}
             c.execute("DELETE FROM devices WHERE secret_hash = %s", (auth.digest(form.secret),))
@@ -315,15 +322,15 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     @app.get("/link/{code}", response_class=HTMLResponse)
     def link_page(code: str, found=Depends(signed_in)):
         if not re.fullmatch(r"[A-Z0-9]{8}", code):
-            fail(404, "No such code.")
+            fail(404, i18n.t("error.no_code"))
         if found:
-            body = (f"<p>Signed in as <b>{html.escape(found['username'])}</b>.</p>"
-                    f"<p>Check that the app shows this code:</p><p class=code>{code}</p>"
-                    "<p>Only connect an app that <b>you</b> just asked to sign in. It will be able to read and change your stash.</p>"
-                    f'<button id="ok" data-code="{code}">Connect this app</button><p id="out" role="status"></p>')
+            body = (f"<p>{i18n.t("link.signed_in", name=html.escape(found['username']))}</p>"
+                    f"<p>{i18n.t("link.check_code")}</p><p class=code>{code}</p>"
+                    f"<p>{i18n.t("link.only_yours")}</p>"
+                    f'<button id="ok" data-code="{code}">{i18n.t("link.connect")}</button><p id="out" role="status"></p>')
         else:
-            body = "<p>Sign in to connect your app. A new account is made if you don’t have one.</p>" + "".join(
-                f'<a class="button" href="/auth/{k}?then={code}">Continue with {p["name"]}</a>' for k, p in providers.items())
+            body = f"<p>{i18n.t("link.sign_in")}</p>" + "".join(
+                f'<a class="button" href="/auth/{k}?then={code}">{i18n.t("link.continue_with", provider=p["name"])}</a>' for k, p in providers.items())
         return plain_page(body)
 
     @app.post("/api/device/{code}/approve")
@@ -331,7 +338,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         with pool.connection() as c:
             row = c.execute("UPDATE devices SET user_id = %s WHERE code = %s AND user_id IS NULL AND expires > now() "
                             "RETURNING 1", (me["id"], code)).fetchone()
-        return {} if row else fail(410, "That code has expired. Start again in the app.")
+        return {} if row else fail(410, i18n.t("error.code_expired"))
 
     # ---------- your account ----------
 
@@ -356,12 +363,12 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     def rename(form: Name, me=Depends(user)):
         name = form.username.strip().lower()
         if not USERNAME.fullmatch(name):
-            fail(422, "Usernames are 3 to 20 letters, numbers or underscores.")
+            fail(422, i18n.t("error.username_rules"))
         try:
             with pool.connection() as c:
                 c.execute("UPDATE users SET username = %s WHERE id = %s", (name, me["id"]))
         except UniqueViolation:
-            fail(409, "That username is taken.")
+            fail(409, i18n.t("error.username_taken"))
         return {"username": name}
 
     @app.post("/api/logout")
@@ -374,7 +381,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     @app.post("/api/me/delete")
     def delete_account(form: Name, response: Response, me=Depends(user)):
         if form.username.strip().lower() != me["username"]:
-            fail(403, "Type your username exactly to delete the account.")
+            fail(403, i18n.t("error.delete_name"))
         with pool.connection() as c:
             c.execute("DELETE FROM users WHERE id = %s", (me["id"],))
         shutil.rmtree(data_dir / str(me["id"]), ignore_errors=True)
@@ -401,7 +408,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
                 raise TypeError
             mine = normalise(body["state"])
         except (ValueError, TypeError, KeyError, AttributeError):
-            fail(422, "That isn't a stash.")
+            fail(422, i18n.t("error.not_stash"))
 
         def write():
             with pool.connection() as c:
@@ -410,7 +417,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
                 rev, theirs = saved(c, me["id"])
                 merged = merge(base, mine, theirs) if rev else mine
                 if len(json.dumps(merged)) > MAX_STATE:
-                    fail(413, "That stash is too large.")
+                    fail(413, i18n.t("error.stash_large"))
                 if not rev or merged != theirs:
                     rev += 1
                     c.execute("INSERT INTO collections VALUES (%s, %s, %s) ON CONFLICT (user_id) DO UPDATE "
@@ -428,7 +435,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     async def read_upload(request) -> bytes:
         data = await body_up_to(request, MAX_PDF)
         if not data.startswith(b"%PDF"):
-            fail(422, "That isn't a PDF.")
+            fail(422, i18n.t("error.not_pdf"))
         return data
 
     def read_chart_into(data, name, brand, root):
@@ -439,13 +446,13 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             try:
                 return library.add_pattern(pdf, root, brand)
             except PdfImportError as exc:
-                fail(422, f"Couldn't add it: {exc}.")
+                fail(422, i18n.t("error.add_pattern", reason=exc))
             except Exception:
-                fail(422, "Couldn't read that PDF.")
+                fail(422, i18n.t("error.read_pdf"))
 
     async def in_turn(work):
         if not queue.acquire(blocking=False):
-            fail(503, "The server is busy reading other charts. Try again in a minute.")
+            fail(503, i18n.t("error.busy"))
         try:
             return await run_in_threadpool(work)
         finally:
@@ -455,14 +462,14 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     async def add_pattern(request: Request, name: str = "pattern", brand: str = "dmc", me=Depends(user)):
         data = await read_upload(request)
         if len(library.list_patterns(patterns(me))) >= MAX_PATTERNS:
-            fail(409, f"You can keep {MAX_PATTERNS} patterns. Delete one first.")
+            fail(409, i18n.t("error.pattern_limit", count=MAX_PATTERNS))
         return await in_turn(lambda: read_chart_into(data, name, brand, patterns(me)))
 
     @app.post("/api/parse")
     async def parse_pattern(request: Request, name: str = "pattern", brand: str = "dmc"):
         """For use without an account: reads a chart, sends it back and keeps nothing."""
         if not guest_charts.allow(caller(request)):
-            fail(429, "That's a lot of charts. Wait a while, or sign in.")
+            fail(429, i18n.t("error.chart_limit"))
         data = await read_upload(request)
 
         def work():
@@ -476,7 +483,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         try:
             return library.load_pattern(patterns(me), pattern_id)
         except ValueError:
-            fail(404, "No such pattern.")
+            fail(404, i18n.t("error.no_pattern"))
 
     @app.get("/api/patterns/{pattern_id}")
     def get_pattern(pattern_id: str, me=Depends(user)):
@@ -488,7 +495,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         try:
             return {"uri": library.page_uri(patterns(me), pattern_id, n)}
         except (ValueError, OSError):
-            fail(404, "No such page.")
+            fail(404, i18n.t("error.no_page"))
 
     @app.get("/api/patterns/{pattern_id}/bundle")
     def get_bundle(pattern_id: str, me=Depends(user)):
@@ -496,7 +503,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         try:
             return Response(library.pack(patterns(me), pattern_id), media_type="application/zip")
         except (ValueError, OSError):
-            fail(404, "That pattern's files are missing.")
+            fail(404, i18n.t("error.pattern_missing"))
 
     @app.put("/api/patterns/{pattern_id}/bundle")
     async def put_bundle(pattern_id: str, request: Request, me=Depends(user)):
@@ -507,13 +514,13 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         if pattern_id in have:
             return {}
         if len(have) >= MAX_PATTERNS:
-            fail(409, f"You can keep {MAX_PATTERNS} patterns. Delete one first.")
+            fail(409, i18n.t("error.pattern_limit", count=MAX_PATTERNS))
 
         def work():
             try:
                 library.unpack(root, pattern_id, data)
             except (ValueError, OSError):
-                fail(422, "That isn't a pattern.")
+                fail(422, i18n.t("error.bad_pattern"))
             return {}
 
         return await in_turn(work)
@@ -528,7 +535,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             if not isinstance(mine, dict):
                 raise TypeError
         except (ValueError, TypeError, KeyError, AttributeError):
-            fail(422, "That isn't progress.")
+            fail(422, i18n.t("error.bad_progress"))
         one_pattern(me, pattern_id)
 
         def work():
@@ -539,9 +546,9 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
                 try:
                     merged = merge_progress(base, mine, theirs)
                 except TypeError:
-                    fail(422, "That isn't progress.")
+                    fail(422, i18n.t("error.bad_progress"))
                 if len(json.dumps(merged)) > MAX_PROGRESS:
-                    fail(413, "That is too large.")
+                    fail(413, i18n.t("error.too_large"))
                 library.save_progress(patterns(me), pattern_id, merged)
             return {"progress": merged}
 
@@ -555,7 +562,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         except ValueError:
             progress = None
         if not isinstance(progress, dict):
-            fail(422, "That isn't progress.")
+            fail(422, i18n.t("error.bad_progress"))
         one_pattern(me, pattern_id)
         library.save_progress(patterns(me), pattern_id, progress)
         return {}
@@ -572,7 +579,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     async def set_picture(request: Request, me=Depends(user)):
         data = await body_up_to(request, MAX_PICTURE)
         if not picture_type(data):
-            fail(422, "Use a JPEG or PNG picture.")
+            fail(422, i18n.t("error.picture_type"))
         with pool.connection() as c:
             c.execute("UPDATE users SET picture = %s WHERE id = %s", (data, me["id"]))
         return {}
@@ -588,7 +595,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         with pool.connection() as c:
             row = c.execute("SELECT picture FROM users WHERE username = %s", (username.lower(),)).fetchone()
         if not row or not row["picture"]:
-            fail(404, "No picture.")
+            fail(404, i18n.t("error.no_picture"))
         return Response(bytes(row["picture"]), media_type=picture_type(bytes(row["picture"])))
 
     @app.get("/api/suggested")
@@ -608,7 +615,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         with pool.connection() as c:
             c.execute("DELETE FROM invitations WHERE expires < now()")
             if c.execute("SELECT count(*) AS n FROM invitations WHERE from_id = %s", (me["id"],)).fetchone()["n"] >= 50:
-                fail(409, "You have too many unused invitations. They expire after two weeks.")
+                fail(409, i18n.t("error.too_many_invites"))
             c.execute("INSERT INTO invitations VALUES (%s, %s, now() + interval '14 days')", (auth.digest(token), me["id"]))
         return {"url": f"{public_url}/invite/{token}"}
 
@@ -621,17 +628,16 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         with pool.connection() as c:
             row = invitation(c, token) if THEN.fullmatch(token) else None
         if not row:
-            body = "<p>That invitation has been used or has expired. Ask for a new one.</p><a class=button href='/'>Open Stitcharr</a>"
+            body = f"<p>{i18n.t("invite.used")}</p><a class=button href='/'>{i18n.t("link.open")}</a>"
         elif found and found["id"] == row["from_id"]:
-            body = "<p>This is your own invitation. Send the link to a friend.</p><a class=button href='/'>Open Stitcharr</a>"
+            body = f"<p>{i18n.t("invite.own")}</p><a class=button href='/'>{i18n.t("link.open")}</a>"
         elif found:
-            body = (f"<p><b>{html.escape(row['username'])}</b> would like to be friends. Friends see which threads each "
-                    "other has, and how many skeins.</p>"
-                    f'<button id="ok" data-url="/api/invites/{token}/accept" data-done="You are now friends.">Accept</button>'
-                    '<p id="out" role="status"></p><a href="/">Open Stitcharr</a>')
+            body = (f"<p>{i18n.t("invite.wants", name=html.escape(row['username']))}</p>"
+                    f'<button id="ok" data-url="/api/invites/{token}/accept" data-done="{i18n.t("invite.done")}">{i18n.t("friends.accept")}</button>'
+                    f'<p id="out" role="status"></p><a href="/">{i18n.t("link.open")}</a>')
         else:
-            body = f"<p><b>{html.escape(row['username'])}</b> has invited you to Stitcharr. Sign in to be friends.</p>" + "".join(
-                f'<a class="button" href="/auth/{k}?then={token}">Continue with {p["name"]}</a>' for k, p in providers.items())
+            body = f"<p>{i18n.t("invite.invited", name=html.escape(row['username']))}</p>" + "".join(
+                f'<a class="button" href="/auth/{k}?then={token}">{i18n.t("link.continue_with", provider=p["name"])}</a>' for k, p in providers.items())
         return plain_page(body)
 
     @app.post("/api/invites/{token}/accept")
@@ -639,7 +645,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         with pool.connection() as c:
             row = invitation(c, token)
             if not row or row["from_id"] == me["id"]:
-                fail(410, "That invitation can't be used.")
+                fail(410, i18n.t("error.bad_invite"))
             pair = {"a": row["from_id"], "b": me["id"]}
             done = c.execute("UPDATE friendships SET accepted = true WHERE (requester = %(a)s AND addressee = %(b)s) "
                              "OR (requester = %(b)s AND addressee = %(a)s) RETURNING 1", pair).fetchone()
@@ -656,13 +662,13 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         """Counts and own colours, from anyone. No account, cookie or address is stored with them."""
         raw = await body_up_to(request, 20_000)
         if not reports.allow(caller(request)):
-            fail(429, "Too many reports.")
+            fail(429, i18n.t("error.too_many_reports"))
         try:
             body = json.loads(raw)
             events = [e for e in body.get("events", [])[:50] if e in EVENTS]
             shades = normalise({"custom": body.get("shades", [])[:50]}).get("custom", [])
         except (ValueError, TypeError, AttributeError, KeyError):
-            fail(422, "That report can't be read.")
+            fail(422, i18n.t("error.bad_report"))
         with pool.connection() as c:
             for event in events:
                 c.execute("INSERT INTO telemetry_counts VALUES (current_date, %s, 1) "
@@ -679,7 +685,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     async def export_pattern(request: Request, found=Depends(signed_in)):
         """A line of JSON, then, for someone without an account, the chart itself."""
         if not found and not guest_charts.allow(caller(request)):
-            fail(429, "That's a lot of charts. Wait a while, or sign in.")
+            fail(429, i18n.t("error.chart_limit"))
         head, _, pdf = (await body_up_to(request, MAX_EXPORT)).partition(b"\n")
         try:
             what = json.loads(head)
@@ -693,7 +699,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
             with reading:
                 data = await run_in_threadpool(work)
         except Exception:
-            fail(422, "That PDF can't be made.")
+            fail(422, i18n.t("error.export_failed"))
         return Response(data, media_type="application/pdf")
 
     @app.post("/api/requests/pick")
@@ -701,13 +707,13 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         """Several threads asked of one friend at once."""
         threads = list(dict.fromkeys(form.threads))
         if not 1 <= len(threads) <= 100 or not all(THREAD.fullmatch(t) for t in threads):
-            fail(422, "Those aren't threads.")
+            fail(422, i18n.t("error.not_threads"))
         with pool.connection() as c:
             to = friend_id(c, me, form.to)
             waiting = c.execute("SELECT count(*) AS n FROM skein_requests WHERE from_id = %s AND status = 'open'",
                                 (me["id"],)).fetchone()["n"]
             if waiting + len(threads) > 200:
-                fail(409, "You have too many requests waiting. Cancel some first.")
+                fail(409, i18n.t("error.too_many_requests"))
             for thread in threads:
                 if not c.execute("SELECT 1 FROM skein_requests WHERE from_id = %s AND to_id = %s AND thread = %s "
                                  "AND status = 'open'", (me["id"], to, thread)).fetchone():
@@ -721,19 +727,19 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     async def feedback(request: Request):
         raw = await body_up_to(request, 20_000)
         if not feedback_limit.allow(caller(request)):
-            fail(429, "That's a lot of messages. Try again later.")
+            fail(429, i18n.t("error.too_many_messages"))
         try:
             body = json.loads(raw)
             message, contact = body["message"].strip(), body.get("contact", "").strip()
             sent = body.get("details") or {}
             details = {k: str(sent[k])[:300] for k in DETAILS if k in sent}
         except (ValueError, TypeError, AttributeError, KeyError):
-            fail(422, "That message can't be read.")
+            fail(422, i18n.t("error.bad_message"))
         if not message or len(message) > 2000 or len(contact) > 100 or "\x00" in message + contact + "".join(details.values()):
-            fail(422, "Write a message of up to 2000 characters.")
+            fail(422, i18n.t("error.message_length"))
         with pool.connection() as c:
             if c.execute("SELECT count(*) AS n FROM feedback").fetchone()["n"] >= MAX_FEEDBACK:
-                fail(503, "The feedback box is full. Please use GitHub instead.")
+                fail(503, i18n.t("error.feedback_full"))
             c.execute("INSERT INTO feedback (message, contact, details) VALUES (%s, %s, %s)",
                       (message, contact, Jsonb(details)))
         return {}
@@ -768,7 +774,7 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
         with pool.connection() as c:
             row = c.execute("UPDATE friendships f SET accepted = true FROM users u WHERE u.id = f.requester AND "
                             "u.username = %s AND f.addressee = %s RETURNING 1", (username.lower(), me["id"])).fetchone()
-        return {} if row else fail(404, "No request from them.")
+        return {} if row else fail(404, i18n.t("error.no_request"))
 
     @app.delete("/api/friends/{username}")
     def remove_friend(username: str, me=Depends(user)):
@@ -813,13 +819,13 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     @app.post("/api/requests")
     def ask_for_skein(form: SkeinRequest, me=Depends(user)):
         if not THREAD.fullmatch(form.thread):
-            fail(422, "That isn't a thread.")
+            fail(422, i18n.t("error.not_thread"))
         with pool.connection() as c:
             ids = [friend_id(c, me, name) for name in dict.fromkeys(form.to)]  # all friends, or nothing is sent
             waiting = c.execute("SELECT count(*) AS n FROM skein_requests WHERE from_id = %s AND status = 'open'",
                                 (me["id"],)).fetchone()["n"]
             if waiting + len(ids) > 200:
-                fail(409, "You have too many requests waiting. Cancel some first.")
+                fail(409, i18n.t("error.too_many_requests"))
             for to in ids:
                 already = c.execute("SELECT 1 FROM skein_requests WHERE from_id = %s AND to_id = %s AND thread = %s "
                                     "AND status = 'open'", (me["id"], to, form.thread)).fetchone()
@@ -832,12 +838,12 @@ def create_app(database_url=None, data_dir=None, secure_cookie=None, providers=N
     def answer(request_id: int, action: str, me=Depends(user)):
         changes = {"accept": ("accepted", "to_id"), "decline": ("declined", "to_id"), "cancel": ("cancelled", "from_id")}
         if action not in changes:
-            fail(404, "No such action.")
+            fail(404, i18n.t("error.no_action"))
         status, mine = changes[action]
         with pool.connection() as c:
             row = c.execute(f"UPDATE skein_requests SET status = %s WHERE id = %s AND {mine} = %s AND status = 'open' "
                             "RETURNING 1", (status, request_id, me["id"])).fetchone()
-        return {} if row else fail(404, "That request isn't waiting for you.")
+        return {} if row else fail(404, i18n.t("error.request_gone"))
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

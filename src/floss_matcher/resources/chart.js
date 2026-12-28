@@ -9,14 +9,14 @@ window.__pdfDone=msg;
 const cv=$('ccv'),g=cv.getContext('2d');
 
 function renderLibrary(){
- $('plist').innerHTML=lib.length?'<div class="hd">Your patterns</div>'+lib.map(p=>`<div class="row"><div class="t"><b>${esc(p.name)}</b><small>${p.total?p.done+' of '+p.total+' stitches · '+Math.floor(100*p.done/p.total)+'%':p.pages+' page'+(p.pages===1?'':'s')}</small></div><button class="mini" data-open="${esc(p.id)}">Open</button><button class="mini" data-del="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">×</button></div>`+(waiting===p.id?`<div class="pad" style="background:#fff;border-bottom:1px solid #c8c7cc"><b>Delete ${esc(p.name)} and its progress?</b> <button class="mini" data-yes="${esc(p.id)}">Delete</button> <button class="mini" data-no>Keep it</button></div>`:'')).join(''):'<div class="note">No patterns yet. Add one from a PDF chart.</div>'}
+ $('plist').innerHTML=lib.length?`<div class="hd">${t('patterns.yours')}</div>`+lib.map(p=>`<div class="row"><div class="t"><b>${esc(p.name)}</b><small>${p.total?t('patterns.progress',{done:p.done,total:p.total,percent:Math.floor(100*p.done/p.total)}):t('patterns.page_count',{n:p.pages})}</small></div><button class="mini" data-open="${esc(p.id)}">${t('common.open')}</button><button class="mini" data-del="${esc(p.id)}" aria-label="${t('common.delete_named',{name:esc(p.name)})}">×</button></div>`+(waiting===p.id?`<div class="pad" style="background:#fff;border-bottom:1px solid #c8c7cc"><b>${t('patterns.delete_question',{name:esc(p.name)})}</b> <button class="mini" data-yes="${esc(p.id)}">${t('common.delete')}</button> <button class="mini" data-no>${t('patterns.keep')}</button></div>`:'')).join(''):`<div class="note">${t('patterns.none')}</div>`}
 window.__library=list=>{lib=list;renderLibrary()};
 $('plist').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if(d.open){msg('Opening…');cmd({op:'open',id:d.open})}
+ if(d.open){msg(window.t('patterns.opening'));cmd({op:'open',id:d.open})}
  else if(d.del){waiting=d.del;renderLibrary()}
  else if(d.yes){waiting=null;delete progAll[d.yes];cmd({op:'delete',id:d.yes})}
  else{waiting=null;renderLibrary()}};
-$('ppdf').onclick=()=>{cmd({op:'add',brand:$('pbr').value});msg('Choose a PDF chart…')};
+$('ppdf').onclick=()=>{cmd({op:'add',brand:$('pbr').value});msg(t('patterns.choose_pdf'))};
 
 // A new pattern also gets a palette of its threads.
 window.__newPalette=(name,threads)=>{if(!threads.length)return;let n=name,i=2;while(st.patterns.some(q=>q.name===n))n=name+' ('+(i++)+')';
@@ -40,14 +40,15 @@ window.__chartProgress=(id,prog,was)=>{const here=progAll[id];
  return true};
 window.__patternSubs=id=>cur&&cur.meta.id===id?cur.prog.subs:{};
 window.__setPatternSub=(id,from,to)=>{if(!cur||cur.meta.id!==id)return;if(to)cur.prog.subs[from]=to;else delete cur.prog.subs[from];save()};
+window.__openPattern=()=>cur&&cur.meta.id;
 window.__showPattern=()=>{if(cur){refresh();draw()}};
 // The open pattern as threads to stitch with, for asking a friend and for the PDF.
 window.__patternThreads=()=>cur&&{id:cur.meta.id,name:cur.meta.name,rows:cur.threads.map((t,i)=>{const u=use(i),sym=Object.values(cur.meta.pages.map(p=>(p.symbols||{})[i]).filter(Boolean))[0]||'';
  return{k:key(u),key:lbl(t),use:lbl(u),name:u.n||'',symbol:/^[!-~]$/.test(sym)?sym:'',colour:u.h}})};
-$('cexport').onclick=()=>{const p=window.__patternThreads();msg('Making the PDF…');cmd({op:'export',id:p.id,name:p.name,rows:p.rows,at:Date.now()})};
+$('cexport').onclick=()=>{const p=window.__patternThreads();msg(t('patterns.making_pdf'));cmd({op:'export',id:p.id,name:p.name,rows:p.rows,at:Date.now()})};
 $('cpal').onclick=()=>window.__openPatternPalette(cur.meta.id,cur.meta.name,cur.meta.threads);
 function showPage(n){cur.n=n;cur.prog.page=n;cur.undo=[];cur.corner=null;img=null;g.clearRect(0,0,cv.width,cv.height);
-$('cpage').textContent='Page '+(n+1)+' of '+cur.meta.pages.length;$('cprev').disabled=n===0;$('cnext').disabled=n===cur.meta.pages.length-1;
+$('cpage').textContent=t('patterns.page_of',{page:n+1,total:cur.meta.pages.length});$('cprev').disabled=n===0;$('cnext').disabled=n===cur.meta.pages.length-1;
  save();refresh();cmd({op:'page',id:cur.meta.id,n})}
 window.__chartPage=(id,n,uri)=>{if(!cur||cur.meta.id!==id||cur.n!==n)return;const i=new Image();i.onload=()=>{if(!cur||cur.n!==n)return;img=i;cv.width=i.naturalWidth;cv.height=i.naturalHeight;zoom(cur.zoom);draw();refresh()};i.src=uri};
 function save(){progAll[cur.meta.id]=cur.prog;window.__progJSON=JSON.stringify(progAll)}
@@ -73,12 +74,12 @@ function refresh(){
  const all=cur.meta.pages,left=cur.threads.map(()=>0),total=cur.threads.map(()=>0);let marked=0,stitches=0;
  all.forEach((p,n)=>{const d=doneSet(n);p.cells.forEach(([c,r,t])=>{total[t]++;stitches++;if(d.has(c+','+r))marked++;else left[t]++})});
  const hand=all.reduce((a,p,n)=>a+(p.grid?0:(cur.prog.done[n]||[]).length),0);
- $('cstat').textContent=stitches?marked+' of '+stitches+' stitches done ('+Math.floor(100*marked/stitches)+'%), '+(stitches-marked)+' left':hand+' stitches marked';
+ $('cstat').textContent=stitches?t('patterns.status',{done:marked,total:stitches,percent:Math.floor(100*marked/stitches),left:stitches-marked}):t('patterns.hand_marked',{count:hand});
  $('cgridset').hidden=!!grid();$('cundo').disabled=!cur.undo.length;
  $('cgridredo').hidden=!cur.prog.grids[cur.n];
- $('clegend').innerHTML=cur.threads.length?'<div class="hd">Threads ('+cur.threads.length+')</div>'+cur.threads.map((t,i)=>{const sym=(page().symbols||{})[i];
+ $('clegend').innerHTML=cur.threads.length?`<div class="hd">${t('patterns.threads',{count:cur.threads.length})}</div>`+cur.threads.map((t,i)=>{const sym=(page().symbols||{})[i];
   const pic=symbolPicture(i),u=use(i),swapped=u!==t;
-  return`<button type="button" class="row key" data-sel="${i}" aria-pressed="${cur.sel===i}"><span class="sym">${pic?`<img src="${pic}" alt="">`:esc(/^[!-~]$/.test(sym||'')?sym:'')}</span><span class="sw" style="background:${bg(u)}"></span><span class="t"><b>${esc(lbl(u))}</b><small>${swapped?'Instead of '+esc(lbl(t))+' · ':''}${esc(u.n)}${total[i]?' · '+left[i]+' of '+total[i]+' left':''} · ${have(key(u))?'in your stash':'not in your stash'}</small></span></button>`}).join(''):'<div class="note">No thread key was found in this PDF. You can still mark off stitches, and add a palette by hand on the Palettes tab.</div>'}
+  return`<button type="button" class="row key" data-sel="${i}" aria-pressed="${cur.sel===i}"><span class="sym">${pic?`<img src="${pic}" alt="">`:esc(/^[!-~]$/.test(sym||'')?sym:'')}</span><span class="sw" style="background:${bg(u)}"></span><span class="t"><b>${esc(lbl(u))}</b><small>${swapped?window.t('patterns.instead',{thread:esc(lbl(t))})+' · ':''}${esc(u.n)}${total[i]?' · '+window.t('patterns.left_of',{left:left[i],total:total[i]}):''} · ${have(key(u))?window.t('common.in_stash'):window.t('patterns.not_in_stash')}</small></span></button>`}).join(''):`<div class="note">${t('patterns.no_key')}</div>`}
 
 $('clegend').onclick=e=>{const b=e.target.closest('[data-sel]');if(!b)return;const i=+b.dataset.sel;cur.sel=cur.sel===i?null:i;refresh();draw()};
 $('cback').onclick=()=>{cur=null;img=null;$('pview').hidden=true;$('plib').hidden=false;msg('');cmd({op:'list'})};
@@ -90,8 +91,8 @@ function setMode(m){cur.mode=m;cv.style.touchAction=m==='mark'?'none':'auto';cv.
 $('cmark').onclick=()=>setMode('mark');$('cmove').onclick=()=>setMode('move');
 $('cundo').onclick=()=>{const u=cur.undo.pop();if(!u)return;const d=doneSet(cur.n);u.keys.forEach(k=>u.on?d.delete(k):d.add(k));cur.prog.done[cur.n]=[...d];save();refresh();draw()};
 $('cgrid').onclick=()=>{const cols=+$('cgcols').value,rows=+$('cgrows').value;
- if(!(cols>=2&&cols<=1000&&rows>=2&&rows<=1000)){$('cgmsg').textContent='Enter how many stitches wide and high the grid on this page is.';return}
- cur.corner={cols,rows,first:null};$('cgmsg').textContent='Now tap the top left corner of the grid.'};
+ if(!(cols>=2&&cols<=1000&&rows>=2&&rows<=1000)){$('cgmsg').textContent=t('patterns.grid_size');return}
+ cur.corner={cols,rows,first:null};$('cgmsg').textContent=t('patterns.grid_first')};
 $('cgridredo').onclick=()=>{delete cur.prog.grids[cur.n];delete cur.prog.done[cur.n];cur.undo=[];save();refresh();draw()};
 
 // Marking: a tap flips one stitch; dragging paints the same way over every stitch it crosses.
@@ -103,9 +104,9 @@ function cellAt(e){const G=grid();if(!G)return null;const[x,y]=at(e),c=Math.roun
 function paint(k){if(!k)return;const d=doneSet(cur.n);if(stroke.on===null)stroke.on=!d.has(k);if(d.has(k)===stroke.on)return;
  stroke.on?d.add(k):d.delete(k);stroke.keys.push(k);cur.prog.done[cur.n]=[...d];draw()}
 cv.addEventListener('pointerdown',e=>{if(!cur||!img)return;
- if(cur.corner){const p=at(e),K=cur.corner;if(!K.first){K.first=p;$('cgmsg').textContent='Now tap the bottom right corner.';return}
+ if(cur.corner){const p=at(e),K=cur.corner;if(!K.first){K.first=p;$('cgmsg').textContent=t('patterns.grid_second');return}
   const dx=(p[0]-K.first[0])/K.cols,dy=(p[1]-K.first[1])/K.rows;
-  if(dx<=0||dy<=0){K.first=null;$('cgmsg').textContent='The second tap must be below and to the right. Tap the top left corner again.';return}
+  if(dx<=0||dy<=0){K.first=null;$('cgmsg').textContent=t('patterns.grid_wrong');return}
   cur.prog.grids[cur.n]={x0:K.first[0]+dx/2,y0:K.first[1]+dy/2,dx,dy,cols:K.cols,rows:K.rows};cur.corner=null;$('cgmsg').textContent='';save();refresh();draw();return}
  if(cur.mode==='move'){if(e.pointerType==='mouse'){const w=$('cwrap');pan={x:e.clientX+w.scrollLeft,y:e.clientY+w.scrollTop}}return}
  cv.setPointerCapture&&e.pointerId!==undefined&&cv.setPointerCapture(e.pointerId);stroke={on:null,keys:[]};paint(cellAt(e))});

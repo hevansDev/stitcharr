@@ -10,6 +10,8 @@ import re
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
+from floss_matcher import i18n
+
 WIDTH, HEIGHT, PER_PAGE = 595, 842, 24  # A4 in points
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
@@ -33,9 +35,9 @@ def _text(x, y, size, words, font="F1"):
 
 def _page(writer, title, rows):
     page = writer.add_blank_page(WIDTH, HEIGHT)
-    out = b"0 g\n" + _text(48, 790, 16, "Threads to stitch with: " + title[:50], "F2")
-    out += _text(48, 772, 10, "The chart's symbols are unchanged. Use the thread on the right for each one in its key.")
-    out += b"".join(_text(x, 748, 10, words, "F2") for x, words in ((48, "Symbol"), (100, "In the key"), (220, "Stitch with")))
+    out = b"0 g\n" + _text(48, 790, 16, i18n.t("keypage.title", name=title[:50]), "F2")
+    out += _text(48, 772, 10, i18n.t("keypage.intro"))
+    out += b"".join(_text(x, 748, 10, words, "F2") for x, words in ((48, i18n.t("keypage.symbol")), (100, i18n.t("keypage.in_key")), (220, i18n.t("keypage.stitch_with"))))
     for n, row in enumerate(rows):
         y = 724 - n * 28
         swapped = row["key"] != row["use"]

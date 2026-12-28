@@ -10,8 +10,8 @@ async function api(method, url, body, raw) {
   if (body !== undefined && !raw) headers['Content-Type'] = 'application/json';
   const r = await fetch(url, {method, headers, body: body === undefined ? undefined : raw ? body : JSON.stringify(body)});
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(r.status === 401 ? 'You’ve been signed out. Reload to sign in again.'
-    : typeof data.detail === 'string' ? data.detail : 'That didn’t work.'), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error(r.status === 401 ? t('error.signed_out_reload')
+    : typeof data.detail === 'string' ? data.detail : t('error.did_not_work')), {status: r.status});
   return data;
 }
 
@@ -24,7 +24,7 @@ function banner(text) {
 // ---------- the stash ----------
 const KEY = 'stitcharr.' + (user ? 'user.' + user : 'guest');
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-let kept = read(KEY), base = null, saved, syncing = false, due = Infinity, note = '';
+let kept = read(KEY), base = null, saved, syncing = false, due = Infinity, note = '', syncedNote;
 if (user) {
   base = kept ? kept.base : WEB.state;
   if (kept) window.__applyState(kept.state);
@@ -33,7 +33,7 @@ saved = window.__collJSON;
 
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify({state: JSON.parse(window.__collJSON), base})); banner(''); }
-  catch { banner('This browser won’t store data, so changes will be lost when you close it.'); }
+  catch { banner(t('error.no_storage')); }
 }
 function showAccount() {
   window.__account({web: true, username: user, providers: WEB.providers, status: note});
@@ -58,6 +58,16 @@ async function bringGuest() {
   window.__library(await api('GET', '/api/patterns'));
 }
 
+// Patterns added or deleted, and stitching marked, on another device.
+async function pullPatterns() {
+  window.__library(await api('GET', '/api/patterns'));
+  const id = window.__openPattern();
+  if (!id || !had[id]) return;
+  const {progress} = await api('GET', `/api/patterns/${id}`);
+  // refused if something has been marked here since: that goes up and is merged instead
+  if (JSON.stringify(progress) !== JSON.stringify(had[id]) && window.__chartProgress(id, progress, had[id])) had[id] = progress;
+}
+
 async function sync() {
   if (!user || syncing) return;
   syncing = true; due = Infinity;
@@ -70,9 +80,11 @@ async function sync() {
     else if (window.__applyState(answer.state, sent)) base = answer.state;
     else { base = JSON.parse(sent); wait = 1000; }  // changed while we were away: merge again
     saved = window.__collJSON; store();
-    note = 'Synced at ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '.';
+    await pullPatterns();
+    note = syncedNote = t('account.synced_at', {time: new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})});
   } catch (e) {
-    note = 'Not synced yet: ' + (e.status ? e.message : 'the server can’t be reached.') + ' Changes are kept in this browser.';
+    if (e.status === 401) banner(t('error.signed_out_account'));
+    note = t('account.not_synced', {reason: e.status ? e.message : t('account.unreachable')});
   }
   syncing = false; due = Math.min(due, Date.now() + wait);
   showAccount();
@@ -136,18 +148,18 @@ function chooser(accept, picked, cancelled) {
   return i;
 }
 const csvInput = chooser('.csv,.txt', async f => {
-  if (f.size > 5e6) return window.__exportDone('That file is larger than 5 MB.', true);
+  if (f.size > 5e6) return window.__exportDone(t('stash.file_too_large'), true);
   window.__importCSV((await f.text()).replace(/^\uFEFF/, ''));
-}, () => window.__exportDone('Import cancelled.'));
+}, () => window.__exportDone(t('stash.import_cancelled')));
 const pdfInput = chooser('.pdf', async f => {
-  window.__pdfDone('Reading the chart…');
+  window.__pdfDone(t('patterns.reading'));
   try {
     const meta = await patterns.add(f, el('pbr').value);
     window.__newPalette(meta.name, meta.threads);
     window.__library(await patterns.list());
     window.__chart(meta, {});
   } catch (e) { window.__pdfDone(e.message, true); }
-}, () => window.__pdfDone('Cancelled.'));
+}, () => window.__pdfDone(t('common.cancelled')));
 // A browser only opens a file chooser from the click itself, not from a later check.
 el('timp').addEventListener('click', () => csvInput.click());
 el('ppdf').addEventListener('click', () => pdfInput.click());
@@ -170,13 +182,13 @@ async function savePdf({id, name, rows}) {
   const head = JSON.stringify({id, name, rows}) + '\n';
   const mine = user ? null : await idb.get(id);
   const r = await fetch('/api/export', {method: 'POST', headers: {'X-Stitcharr': '1'}, body: new Blob(user ? [head] : [head, mine.pdf])});
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'That PDF can’t be made.');
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || t('error.pdf_not_made'));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(await r.blob());
   a.download = name.replace(/[^\p{L}\p{N} .()-]/gu, '_') + ' (substitutes).pdf';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  window.__pdfDone('PDF downloaded.');
+  window.__pdfDone(t('patterns.downloaded'));
 }
 
 // ---------- account ----------
@@ -187,10 +199,10 @@ async function account({op, provider}) {
     else if (op === 'signout') {
       await sync();
       await api('POST', '/api/logout');
-      if (note.startsWith('Synced')) localStorage.removeItem(KEY);  // nothing left that the account lacks
+      if (note === syncedNote) localStorage.removeItem(KEY);  // nothing left that the account lacks
       location.reload();
     } else if (op === 'delete') {
-      const name = await social.ask('This deletes your account, stash and patterns from the server for good. Type your username to confirm:', true);
+      const name = await social.ask(t('account.delete_web'), true);
       if (!name) return;
       await api('POST', '/api/me/delete', {username: name});
       localStorage.removeItem(KEY);
@@ -209,7 +221,7 @@ async function saveProgress() {
     const text = JSON.stringify(value);
     if (savedProg[id] === text) continue;
     try { await patterns.progress(id, value); savedProg[id] = text; }
-    catch (e) { if (e.status === 404) savedProg[id] = text; else banner('Progress not saved yet: ' + e.message); }
+    catch (e) { if (e.status === 404) savedProg[id] = text; else banner(t('error.progress', {reason: e.message})); }
   }
   progressing = false;
 }
@@ -222,7 +234,7 @@ function tick() {
     a.download = window.__csvName || 'stitcharr-stash.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    window.__exportDone('Downloaded ' + a.download + '.');
+    window.__exportDone(t('stash.downloaded', {name: a.download}));
   }
   window.__importReq = 0;
   if (window.__chartCmd) { const c = JSON.parse(window.__chartCmd); window.__chartCmd = ''; chart(c); }
@@ -247,9 +259,7 @@ const shared = () => window.__social({
     location.reload();
   },
 });
-el('p-sources').querySelectorAll('.src').forEach(s => s.childNodes.forEach(n => {
-  if (n.nodeType === 3) n.textContent = n.textContent.replace('read on your computer', 'read on the Stitcharr server');
-}));
+el('pdftext').textContent = t('about.pdf_text_web');
 showAccount();
 let social;
 
@@ -259,7 +269,7 @@ let social;
     if (user) { await bringGuest(); due = 0; }
     else window.__library(await guestList());
   } catch (e) { banner(e.message); }
-  if (location.search.includes('signin=failed')) { note = 'Sign-in didn’t finish. Try again.'; showAccount(); document.querySelector('[data-tab=account]').click(); }
+  if (location.search.includes('signin=failed')) { note = t('account.sign_in_failed'); showAccount(); document.querySelector('[data-tab=account]').click(); }
   setInterval(tick, 250);
 })();
 })();

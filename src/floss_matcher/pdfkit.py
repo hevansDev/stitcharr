@@ -32,7 +32,7 @@ class Document:
     def __init__(self, path):
         self._document = _PDFDocument.alloc().initWithURL(_NSURL.fileURLWithPath(str(path)))
         if self._document is None:
-            raise ValueError("that file couldn't be read as a PDF")
+            raise ValueError(i18n.t("error.pdf_unreadable"))
         self._reader = PdfReader(str(path))
         if self._reader.is_encrypted:
             self._reader.decrypt("")

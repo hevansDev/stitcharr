@@ -15,8 +15,8 @@ const read = key => { try { return JSON.parse(kept.get(key)); } catch { return n
 
 // Our own questions: a web view inside an app doesn't show the browser's prompt or confirm.
 function ask(question, typed) {
-  document.body.insertAdjacentHTML('beforeend', `<dialog class="ask"><form method="dialog"><p></p>${typed ? '<input type="text" maxlength="200" aria-label="Your answer" autocomplete="off">' : ''}
-    <button class="btn btn-primary btn-block" value="yes">${typed ? 'Send' : 'Yes'}</button><button class="btn btn-outlined btn-block" value="no">Cancel</button></form></dialog>`);
+  document.body.insertAdjacentHTML('beforeend', `<dialog class="ask"><form method="dialog"><p></p>${typed ? `<input type="text" maxlength="200" aria-label="${t('common.your_answer')}" autocomplete="off">` : ''}
+    <button class="btn btn-primary btn-block" value="yes">${typed ? t('common.send') : t('common.yes')}</button><button class="btn btn-outlined btn-block" value="no">${t('common.cancel')}</button></form></dialog>`);
   const box = document.body.lastElementChild;
   box.querySelector('p').textContent = question;
   box.showModal();
@@ -40,44 +40,44 @@ new MutationObserver(() => document.querySelectorAll('img[data-face]:not([data-l
 // Shrunk here to a small square, so a phone photo never leaves the device at full size.
 async function shrink(url) {
   const image = new Image();
-  await new Promise((ok, no) => { image.onload = ok; image.onerror = () => no(new Error('That picture can’t be read.')); image.src = url; });
+  await new Promise((ok, no) => { image.onload = ok; image.onerror = () => no(new Error(t('friends.picture_unreadable'))); image.src = url; });
   const side = Math.min(image.width, image.height);
   const canvas = Object.assign(document.createElement('canvas'), {width: 160, height: 160});
   canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 160, 160);
   return new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
 }
 document.querySelector('[data-tab=account]').insertAdjacentHTML('beforebegin',
-  '<a class="tab-item" data-tab="friends" role="tab" tabindex="0" aria-controls="p-friends" aria-selected="false"><span class="icon icon-person"></span><span class="tab-label">Friends</span><span class="fr-badge" id="frbadge" hidden></span></a>');
+  `<a class="tab-item" data-tab="friends" role="tab" tabindex="0" aria-controls="p-friends" aria-selected="false"><span class="ico ico-friends"></span><span class="tab-label">${t('tab.friends')}</span><span class="fr-badge" id="frbadge" hidden></span></a>`);
 el('p-account').insertAdjacentHTML('beforebegin', `<div class="page" id="p-friends" role="tabpanel">` + (user ? `
  <div id="frerr" class="err" role="alert" hidden></div>
  <div id="frreq"></div>
- <div class="hd">Who has a thread?</div>
- <form class="pad" id="frfind"><input type="text" id="frq" aria-label="Thread to look for" placeholder="dmc 310" autocomplete="off"><button class="btn btn-primary btn-block">Ask around</button></form>
+ <div class="hd">${t('friends.who_has')}</div>
+ <form class="pad" id="frfind"><input type="text" id="frq" aria-label="${t('friends.look_for')}" placeholder="${t('friends.look_for_placeholder')}" autocomplete="off"><button class="btn btn-primary btn-block">${t('friends.ask_around')}</button></form>
  <div id="frfound"></div>
- <div class="pad"><button class="btn btn-outlined btn-block" id="frmissing">Find what my palettes are missing</button></div>
+ <div class="pad"><button class="btn btn-outlined btn-block" id="frmissing">${t('friends.find_missing')}</button></div>
  <div id="frmiss"></div>
- <div class="hd">Invite a friend</div>
- <div class="pad"><button class="btn btn-primary btn-block" id="frinvite">Make an invite link</button>
-  <div id="frlinkbox" hidden><input type="text" id="frlink" aria-label="Invite link" readonly><button class="btn btn-outlined btn-block" id="frcopy">Copy link</button><div class="note">Send it to one friend. It works once, for two weeks.</div></div></div>
- <div class="hd">Friends</div>
- <form class="pad" id="fradd"><input type="text" id="frname" aria-label="Friend’s username" placeholder="Friend’s username" autocomplete="off"><button class="btn btn-primary btn-block">Send friend request</button></form>
+ <div class="hd">${t('friends.invite')}</div>
+ <div class="pad"><button class="btn btn-primary btn-block" id="frinvite">${t('friends.make_link')}</button>
+  <div id="frlinkbox" hidden><input type="text" id="frlink" aria-label="${t('friends.invite_link')}" readonly><button class="btn btn-outlined btn-block" id="frcopy">${t('friends.copy_link')}</button><div class="note">${t('friends.link_help')}</div></div></div>
+ <div class="hd">${t('tab.friends')}</div>
+ <form class="pad" id="fradd"><input type="text" id="frname" aria-label="${t('friends.username')}" placeholder="${t('friends.username')}" autocomplete="off"><button class="btn btn-primary btn-block">${t('friends.send_request')}</button></form>
  <div id="frsent" class="note"></div>
  <div id="frlist"></div>
  <div id="frstash"></div>
  <div id="frsuggest"></div>
- <div class="note">Your username is <b>${esc(user)}</b>. Friends see which threads you have and how many skeins, never your boxes or patterns.</div>`
- : `<div class="note">Friends need an account, so there’s somewhere to find each other. Everything else works without one.</div>
- <div class="pad"><button class="btn btn-primary btn-block" id="frjoin">Sign in</button></div>`) + `</div>`);
+ <div class="note">${t('friends.your_username', {name: esc(user)})}</div>`
+ : `<div class="note">${t('friends.need_account')}</div>
+ <div class="pad"><button class="btn btn-primary btn-block" id="frjoin">${t('friends.sign_in')}</button></div>`) + `</div>`);
 // Who you are and what others see, under the sign-in and sync controls every copy of Stitcharr has.
 if (user) el('p-settings').insertAdjacentHTML('beforebegin', `
  <div id="seterr" class="err" role="alert" hidden></div>
- <div class="hd">Profile</div>
- <div class="row">${face(user)}<div class="t"><b>Picture</b><small>Shown to anyone signed in.</small></div><button class="mini" id="frpic">Choose</button><button class="mini" id="frnopic">Remove</button></div>
- <form class="pad" id="setname"><label for="setuser">Username (friends find you by it)</label><input type="text" id="setuser" value="${esc(user)}" maxlength="20" autocomplete="off" autocapitalize="none"><button class="btn btn-primary btn-block">Save username</button></form>
- <div class="hd">Privacy</div>
- <div class="src"><label class="set-check"><input type="checkbox" id="setsuggest" disabled> Suggest me to other people</label>
-  <label class="set-check"><input type="checkbox" id="setshare" disabled> Let friends see my stash</label>
-  <small>Friends never see your boxes or patterns. Stitcharr doesn’t collect your email address.</small></div>`);
+ <div class="hd">${t('account.profile')}</div>
+ <div class="row">${face(user)}<div class="t"><b>${t('account.picture')}</b><small>${t('account.picture_help')}</small></div><button class="mini" id="frpic">${t('account.choose')}</button><button class="mini" id="frnopic">${t('common.remove')}</button></div>
+ <form class="pad" id="setname"><label for="setuser">${t('account.username')}</label><input type="text" id="setuser" value="${esc(user)}" maxlength="20" autocomplete="off" autocapitalize="none"><button class="btn btn-primary btn-block">${t('account.save_username')}</button></form>
+ <div class="hd">${t('account.privacy')}</div>
+ <div class="src"><label class="set-check"><input type="checkbox" id="setsuggest" disabled> ${t('account.suggest_me')}</label>
+  <label class="set-check"><input type="checkbox" id="setshare" disabled> ${t('account.share_stash')}</label>
+  <small>${t('account.privacy_note')}</small></div>`);
 
 function friends() {
   const named = k => { const [b, c] = k.split('|'); const t = find(b, c); return {t, label: bn(b) + ' ' + (t ? t.c : c)}; };
@@ -87,16 +87,17 @@ function friends() {
   const oops = e => { const b = el('frerr'); b.textContent = e ? e.message : ''; b.hidden = !e; if (e) b.scrollIntoView({block: 'nearest'}); };
 
   const person = (name, buttons) => `<div class="row">${face(name)}<div class="t"><b>${esc(name)}</b></div>${buttons}</div>`;
-  const friend = (name, buttons) => `<div class="row"><button class="fr-who" data-act="stash" data-user="${esc(name)}" aria-label="Show ${esc(name)}’s stash">${face(name)}<b>${esc(name)}</b></button>${buttons}</div>`;
+  const friend = (name, buttons) => `<div class="row"><button class="fr-who" data-act="stash" data-user="${esc(name)}" aria-label="${t('friends.show_stash', {name: esc(name)})}">${face(name)}<b>${esc(name)}</b></button>${buttons}</div>`;
   // A friend's stash as colours, grouped by family and shaded light to dark. Tapping a shade asks for it.
   function stashView(name, theirs) {
     const all = Object.entries(theirs).map(([k, qty]) => ({k, qty, ...named(k)}));
-    const groups = new Map([...FAM, 'Not in the colour data'].map(f => [f, []]));
-    all.forEach(x => groups.get(!x.t ? 'Not in the colour data' : family(x.t.h)).push(x));
-    const skeins = all.reduce((n, x) => n + x.qty, 0), many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    const shade = x => `<button class="fr-shade" data-act="ask" data-to="${esc(name)}" data-thread="${esc(x.k)}" title="${esc(x.label + (x.t ? ' · ' + x.t.n : ''))}" aria-label="Ask for ${esc(x.label)}, ${many(x.qty, 'skein')}"><span style="background:${x.t ? bg(x.t) : '#888'}"></span><small>${esc(x.label)}${x.qty > 1 ? ' ×' + x.qty : ''}</small></button>`;
-    return `<div class="hd">${esc(name)}’s stash · ${many(all.length, 'thread')}, ${many(skeins, 'skein')}</div>` +
-      (all.length ? '<div class="note">Tap a shade to ask for a skein.</div>' : '<div class="note">Nothing in it yet.</div>') +
+    const unknown = t('friends.not_in_data');
+    const groups = new Map([...FAM, unknown].map(f => [f, []]));
+    all.forEach(x => groups.get(!x.t ? unknown : family(x.t.h)).push(x));
+    const skeins = all.reduce((n, x) => n + x.qty, 0);
+    const shade = x => `<button class="fr-shade" data-act="ask" data-to="${esc(name)}" data-thread="${esc(x.k)}" title="${esc(x.label + (x.t ? ' · ' + x.t.n : ''))}" aria-label="${t('friends.ask_for_label', {thread: esc(x.label), skeins: t('count.skeins', {n: x.qty})})}"><span style="background:${x.t ? bg(x.t) : '#888'}"></span><small>${esc(x.label)}${x.qty > 1 ? ' ×' + x.qty : ''}</small></button>`;
+    return `<div class="hd">${t('friends.stash_heading', {name: esc(name), threads: t('count.threads', {n: all.length}), skeins: t('count.skeins', {n: skeins})})}</div>` +
+      `<div class="note">${all.length ? t('friends.tap_shade') : t('friends.empty_stash')}</div>` +
       [...groups].filter(([, list]) => list.length).map(([family_, list]) => {
         list.sort((a, z) => (a.t && z.t ? hsl(z.t.h).l - hsl(a.t.h).l : 0));
         return `<div class="fr-fam">${esc(family_)}</div><div class="fr-shades">${list.map(shade).join('')}</div>`;
@@ -123,19 +124,19 @@ function friends() {
       env.renamed(answer.username);
     } catch (x) { setErr(x); }
   };
-  el('cexport').insertAdjacentHTML('afterend', '<button class="mini" id="cask">Ask a friend</button>');
-  document.body.insertAdjacentHTML('beforeend', `<dialog id="pick" aria-labelledby="picktitle"><h2 id="picktitle">Ask a friend to pick threads</h2>
+  el('cexport').insertAdjacentHTML('afterend', `<button class="mini" id="cask">${t('friends.ask_friend')}</button>`);
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="pick" aria-labelledby="picktitle"><h2 id="picktitle">${t('friends.pick_title')}</h2>
    <form id="pickform"><label class="set-check"><input type="radio" name="what" value="missing" checked> <span id="pickmissing"></span></label>
    <label class="set-check"><input type="radio" name="what" value="all"> <span id="pickall"></span></label>
-   <label for="pickto">Friend</label><select id="pickto"></select><p id="pickhas" class="note" role="status"></p>
-   <label for="picknote">Message (optional)</label><input type="text" id="picknote" maxlength="150" autocomplete="off">
-   <button class="btn btn-primary btn-block" id="picksend">Send</button><button type="button" class="btn btn-outlined btn-block" id="pickclose">Close</button></form></dialog>`);
+   <label for="pickto">${t('friends.friend')}</label><select id="pickto"></select><p id="pickhas" class="note" role="status"></p>
+   <label for="picknote">${t('friends.message')}</label><input type="text" id="picknote" maxlength="150" autocomplete="off">
+   <button class="btn btn-primary btn-block" id="picksend">${t('common.send')}</button><button type="button" class="btn btn-outlined btn-block" id="pickclose">${t('common.close')}</button></form></dialog>`);
   let pattern = null, holders = {};
   const wanted = () => pattern.rows.map(r => r.k).filter(k => document.querySelector('[name=what]:checked').value === 'all' || !have(k));
   const howMany = () => {
     const list = [...new Set(wanted())], name = el('pickto').value;
     const has = list.filter(k => (holders[k] || []).some(f => f.username === name)).length;
-    el('pickhas').textContent = !name ? 'Add a friend on the Friends tab first.' : !list.length ? 'You already have every thread.' : `${name} has ${has} of these ${list.length}.`;
+    el('pickhas').textContent = !name ? t('friends.add_first') : !list.length ? t('friends.have_all') : t('friends.has_of', {name, count: has, total: list.length});
     el('picksend').disabled = !name || !list.length;
   };
   el('cask').onclick = async () => {
@@ -145,8 +146,8 @@ function friends() {
       const [f, found] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/lookup?threads=' + encodeURIComponent(keys.join(',')))]);
       holders = found;
       el('pickto').innerHTML = f.friends.map(n => `<option>${esc(n)}</option>`).join('');
-      el('pickmissing').textContent = `The ${keys.filter(k => !have(k)).length} I’m missing`;
-      el('pickall').textContent = `All ${keys.length} for this pattern`;
+      el('pickmissing').textContent = t('friends.pick_missing', {count: keys.filter(k => !have(k)).length});
+      el('pickall').textContent = t('friends.pick_all', {count: keys.length});
       howMany(); el('pick').showModal();
     } catch (e) { banner(e.message); }
   };
@@ -156,8 +157,8 @@ function friends() {
     e.preventDefault();
     try {
       await api('POST', '/api/requests/pick', {to: el('pickto').value, threads: [...new Set(wanted())],
-        note: ('For ' + pattern.name + (el('picknote').value ? ': ' + el('picknote').value : '')).slice(0, 200)});
-      el('pick').close(); el('picknote').value = ''; window.__pdfDone('Asked. Their answers show on the Friends tab.'); await refresh();
+        note: (t('friends.note_for', {name: pattern.name}) + (el('picknote').value ? ': ' + el('picknote').value : '')).slice(0, 200)});
+      el('pick').close(); el('picknote').value = ''; window.__pdfDone(t('friends.asked_many')); await refresh();
     } catch (x) { el('pickhas').textContent = x.message; }
   };
   const boxes = [el('setsuggest'), el('setshare')];
@@ -176,45 +177,46 @@ function friends() {
   };
   el('frcopy').onclick = async () => {
     el('frlink').select();
-    try { await navigator.clipboard.writeText(el('frlink').value); el('frcopy').textContent = 'Copied'; }
-    catch { el('frcopy').textContent = 'Press copy on your keyboard'; }
+    try { await navigator.clipboard.writeText(el('frlink').value); el('frcopy').textContent = t('friends.copied'); }
+    catch { el('frcopy').textContent = t('friends.press_copy'); }
   };
 
+  const status = s => ({open: t('friends.status_waiting'), accepted: t('friends.status_accepted'), declined: t('friends.status_declined'), cancelled: t('friends.status_cancelled')}[s] || s);
   async function refresh() {
     const [f, r, others] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/requests'), api('GET', '/api/suggested')]);
-    el('frsuggest').innerHTML = others.length ? '<div class="hd">Suggested friends</div>' + others.map(u => person(u, button('suggest', 'Add', {user: u}))).join('') : '';
+    el('frsuggest').innerHTML = others.length ? `<div class="hd">${t('friends.suggested')}</div>` + others.map(u => person(u, button('suggest', t('friends.add'), {user: u}))).join('') : '';
     const waiting = r.incoming.filter(x => x.status === 'open');
     const count = waiting.length + f.incoming.length;
     el('frbadge').textContent = count; el('frbadge').hidden = !count;
     el('frreq').innerHTML =
-      (f.incoming.length ? '<div class="hd">Friend requests</div>' + f.incoming.map(u => person(u, button('befriend', 'Accept', {user: u}) + button('unfriend', 'Ignore', {user: u}))).join('') : '') +
-      (waiting.length ? '<div class="hd">Friends asking you for skeins</div>' + waiting.map(x => row(x.thread, `${esc(x.username)} asks for ${x.qty}${x.note ? ': ' + esc(x.note) : ''}<br>${!have(x.thread) ? 'Not in your stash' : st.loc[x.thread] ? 'Yours is at ' + esc(locCode(x.thread)) : 'In your stash'}`, button('accept', 'Yes', {id: x.id}) + button('decline', 'No', {id: x.id}))).join('') : '') +
-      (r.outgoing.length ? '<div class="hd">You asked for</div>' + r.outgoing.slice(0, 20).map(x => row(x.thread, `${x.qty} from ${esc(x.username)}: ${x.status === 'open' ? 'waiting' : x.status}`, x.status === 'open' ? button('cancel', 'Cancel', {id: x.id}) : '')).join('') : '');
-    el('frsent').textContent = f.sent.length ? 'Waiting for: ' + f.sent.join(', ') : '';
-    el('frlist').innerHTML = f.friends.length ? f.friends.map(u => friend(u, button('unfriend', 'Remove', {user: u}))).join('') : '<div class="note">No friends yet.</div>';
+      (f.incoming.length ? `<div class="hd">${t('friends.requests')}</div>` + f.incoming.map(u => person(u, button('befriend', t('friends.accept'), {user: u}) + button('unfriend', t('friends.ignore'), {user: u}))).join('') : '') +
+      (waiting.length ? `<div class="hd">${t('friends.asking_you')}</div>` + waiting.map(x => row(x.thread, `${t('friends.asks_for', {name: esc(x.username), count: x.qty})}${x.note ? ': ' + esc(x.note) : ''}<br>${!have(x.thread) ? t('friends.not_in_stash') : st.loc[x.thread] ? t('friends.yours_at', {place: esc(locCode(x.thread))}) : t('friends.in_stash')}`, button('accept', t('common.yes'), {id: x.id}) + button('decline', t('common.no'), {id: x.id}))).join('') : '') +
+      (r.outgoing.length ? `<div class="hd">${t('friends.you_asked')}</div>` + r.outgoing.slice(0, 20).map(x => row(x.thread, `${t('friends.from', {count: x.qty, name: esc(x.username)})}: ${status(x.status)}`, x.status === 'open' ? button('cancel', t('common.cancel'), {id: x.id}) : '')).join('') : '');
+    el('frsent').textContent = f.sent.length ? t('friends.waiting_for', {names: f.sent.join(', ')}) : '';
+    el('frlist').innerHTML = f.friends.length ? f.friends.map(u => friend(u, button('unfriend', t('common.remove'), {user: u}))).join('') : `<div class="note">${t('friends.none')}</div>`;
   }
 
   async function who(keys, into) {
     const found = await api('GET', '/api/lookup?threads=' + encodeURIComponent(keys.join(',')));
     el(into).innerHTML = keys.map(k => { const have = found[k] || [];
-      if (!have.length) return row(k, 'None of your friends has it', '');
-      const asks = have.map(h => button('ask', 'Ask ' + h.username, {to: h.username, thread: k})).join('') +
-        (have.length > 1 ? button('ask', 'Ask all ' + have.length, {to: have.map(h => h.username).join(','), thread: k}) : '');
-      return row(k, have.map(h => `${esc(h.username)} has ${h.qty}`).join(', '), asks); }).join('');
+      if (!have.length) return row(k, t('friends.nobody'), '');
+      const asks = have.map(h => button('ask', t('friends.ask_name', {name: h.username}), {to: h.username, thread: k})).join('') +
+        (have.length > 1 ? button('ask', t('friends.ask_all', {count: have.length}), {to: have.map(h => h.username).join(','), thread: k}) : '');
+      return row(k, have.map(h => t('friends.has', {name: esc(h.username), count: h.qty})).join(', '), asks); }).join('');
   }
 
   el('frfind').onsubmit = async e => {
     e.preventDefault(); oops();
     const m = el('frq').value.trim().toLowerCase().match(/^(dmc|anchor|cosmo|madeira)?\s*(.+)$/);
     const all = !m ? [] : m[1] ? [find(m[1], m[2])].filter(Boolean) : findAll(m[2]);
-    if (!all.length) return oops(new Error('No thread with that number.'));
+    if (!all.length) return oops(new Error(t('friends.no_thread')));
     await who(all.map(key), 'frfound').catch(oops);
   };
   el('frmissing').onclick = async () => {
     oops();
     const missing = new Set();
     st.patterns.forEach(p => parsePattern(p.text, p.brand || 'dmc').found.forEach(t => { if (!have(key(t))) missing.add(key(t)); }));
-    if (!missing.size) el('frmiss').innerHTML = '<div class="note">You have every thread in your saved palettes.</div>';
+    if (!missing.size) el('frmiss').innerHTML = `<div class="note">${t('friends.palettes_complete')}</div>`;
     else await who([...missing], 'frmiss').catch(oops);
   };
   el('fradd').onsubmit = async e => {
@@ -222,7 +224,7 @@ function friends() {
     const username = el('frname').value.trim();
     if (!username) return;
     try { await api('POST', '/api/friends', {username}); el('frname').value = ''; await refresh();
-      if (!el('frsent').textContent) el('frsent').textContent = 'Sent, if there is an account by that name.'; } catch (x) { oops(x); }
+      if (!el('frsent').textContent) el('frsent').textContent = t('friends.sent'); } catch (x) { oops(x); }
   };
   el('p-friends').addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
@@ -232,17 +234,17 @@ function friends() {
     try {
       if (act === 'suggest') await api('POST', '/api/friends', {username: who_});
       else if (act === 'befriend') await api('POST', `/api/friends/${encodeURIComponent(who_)}/accept`);
-      else if (act === 'unfriend') { if (await ask(`Remove ${who_}?`) === null) return; await api('DELETE', `/api/friends/${encodeURIComponent(who_)}`); el('frstash').innerHTML = ''; }
+      else if (act === 'unfriend') { if (await ask(t('friends.remove_question', {name: who_})) === null) return; await api('DELETE', `/api/friends/${encodeURIComponent(who_)}`); el('frstash').innerHTML = ''; }
       else if (act === 'stash') {
         const theirs = await api('GET', `/api/friends/${encodeURIComponent(who_)}/stash`);
         el('frstash').innerHTML = stashView(who_, theirs);
         el('frstash').scrollIntoView({block: 'start'});
         return;
       } else if (act === 'ask') {
-        const message = await ask(`Ask for ${named(thread).label}. Add a message if you like:`, true);
+        const message = await ask(t('friends.ask_message', {thread: named(thread).label}), true);
         if (message === null) return;
         await api('POST', '/api/requests', {to: to.split(','), thread, qty: 1, note: message.slice(0, 200)});
-        (b.querySelector('small') || b).textContent = 'Asked'; b.disabled = true;
+        (b.querySelector('small') || b).textContent = t('friends.asked'); b.disabled = true;
       } else await api('POST', `/api/requests/${id}/${act}`);
       await refresh();
     } catch (x) { oops(x); }
@@ -275,9 +277,9 @@ document.querySelector('.bar-tab').addEventListener('click', e => {
   if (tab) report(['tab:' + tab.dataset.tab], []);
 });
 el('ppdf').addEventListener('click', () => report(['pdf'], []));
-el('p-settings').insertAdjacentHTML('beforeend', `<div class="hd">Telemetry</div>
- <div class="src"><label class="set-check"><input type="checkbox" id="settele"> Share anonymous usage and my own thread colours</label>
-  <small>Counts of which screens are opened, and the numbers, names and colours you add under “Your own threads”. No account, cookie or address is saved with them.</small></div>`);
+el('p-settings').insertAdjacentHTML('beforeend', `<div class="hd">${t('account.telemetry')}</div>
+ <div class="src"><label class="set-check"><input type="checkbox" id="settele"> ${t('account.share_usage')}</label>
+  <small>${t('account.telemetry_note')}</small></div>`);
 el('settele').checked = !declined();
 el('settele').onchange = e => { kept.set(TELE, e.target.checked ? 'on' : 'off'); };
 report(['visit'], []);
@@ -293,22 +295,23 @@ function details() {
     browser: navigator.userAgent, theme: state.theme, signed_in: user ? 'yes' : 'no',
     threads: state.items.length, palettes: state.patterns.length, errors: errors.slice(-3).join(' | ') || 'none'};
 }
-document.body.insertAdjacentHTML('beforeend', `<button type="button" id="fbopen">Feedback</button>
+document.body.insertAdjacentHTML('beforeend', `<button type="button" id="fbopen">${t('feedback.button')}</button>
  <dialog id="fb" aria-labelledby="fbtitle"><form id="fbform">
-  <h2 id="fbtitle">Leave feedback</h2>
-  <label for="fbtext">What happened, or what would help?</label><textarea id="fbtext" rows="5" maxlength="2000" required></textarea>
-  <label for="fbcontact">How to reach you (optional)</label><input type="text" id="fbcontact" maxlength="100" autocomplete="off">
-  <label class="set-check"><input type="checkbox" id="fbattach" checked> Attach details about this screen</label>
-  <details><summary>What gets attached</summary><pre id="fbdetails"></pre></details>
-  <p><small>Goes to the person who runs Stitcharr. Your stash, username and email aren’t attached. Please don’t include passwords.</small></p>
+  <h2 id="fbtitle">${t('feedback.title')}</h2>
+  <label for="fbtext">${t('feedback.what')}</label><textarea id="fbtext" rows="5" maxlength="2000" required></textarea>
+  <label for="fbcontact">${t('feedback.contact')}</label><input type="text" id="fbcontact" maxlength="100" autocomplete="off">
+  <label class="set-check"><input type="checkbox" id="fbattach" checked> ${t('feedback.attach')}</label>
+  <details><summary>${t('feedback.attached')}</summary><pre id="fbdetails"></pre></details>
+  <p><small>${t('feedback.note')}</small></p>
   <p id="fbmsg" role="status"></p>
-  <button class="btn btn-primary btn-block" id="fbsend">Send</button>
-  <button type="button" class="btn btn-outlined btn-block" id="fbclose">Close</button>
+  <button class="btn btn-primary btn-block" id="fbsend">${t('common.send')}</button>
+  <button type="button" class="btn btn-outlined btn-block" id="fbclose">${t('common.close')}</button>
  </form></dialog>`);
 let attached = {};
 el('fbopen').onclick = () => {
+  const labels = {screen: t('feedback.detail_screen'), window: t('feedback.detail_window'), browser: t('feedback.detail_browser'), theme: t('feedback.detail_theme'), signed_in: t('feedback.detail_signed_in'), threads: t('feedback.detail_threads'), palettes: t('feedback.detail_palettes'), errors: t('feedback.detail_errors')};
   attached = details();
-  el('fbdetails').textContent = Object.entries(attached).map(([k, v]) => k.replace('_', ' ') + ': ' + v).join('\n');
+  el('fbdetails').textContent = Object.entries(attached).map(([k, v]) => labels[k] + ': ' + v).join('\n');
   el('fbmsg').textContent = ''; el('fbsend').disabled = false;
   el('fb').showModal();
 };
@@ -320,7 +323,7 @@ el('fbform').onsubmit = async e => {
   try {
     await api('POST', '/api/feedback', {message: el('fbtext').value, contact: el('fbcontact').value,
       details: el('fbattach').checked ? attached : {}});
-    el('fbtext').value = ''; el('fbmsg').textContent = 'Thank you. Your feedback was sent.';
+    el('fbtext').value = ''; el('fbmsg').textContent = t('feedback.thanks');
   } catch (x) { el('fbmsg').textContent = x.message; el('fbsend').disabled = false; }  // what was typed stays
 };
 
@@ -346,7 +349,7 @@ window.__appSocial = user => {
     const w = waiting.get(id); if (!w) return;
     waiting.delete(id);
     if (status >= 200 && status < 300) w.ok(data);
-    else w.no(Object.assign(new Error((data && typeof data.detail === 'string' && data.detail) || 'Couldn’t reach Stitcharr. Check your connection.'), {status}));
+    else w.no(Object.assign(new Error((data && typeof data.detail === 'string' && data.detail) || t('error.no_connection')), {status}));
   };
   const banner = text => { const b = document.getElementById('ppdfmsg'); if (b) { b.textContent = text; b.style.display = text ? 'block' : 'none'; } };
   let picked = null;

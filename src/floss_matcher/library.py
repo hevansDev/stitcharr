@@ -16,6 +16,7 @@ import time
 import zipfile
 from pathlib import Path
 
+from floss_matcher import i18n
 from floss_matcher.chart import read_chart
 from floss_matcher.key_page import with_key_page
 from floss_matcher.pdf_import import find_threads, page_texts
@@ -36,7 +37,7 @@ def _read(path, default=None):
 
 def _folder(root, pattern_id):
     if not str(pattern_id).isdigit():
-        raise ValueError("not a pattern")
+        raise ValueError(i18n.t("error.not_pattern"))
     return Path(root) / str(pattern_id)
 
 
@@ -86,7 +87,7 @@ def load_pattern(root, pattern_id):
     folder = _folder(root, pattern_id)
     meta = _read(folder / "meta.json")
     if not meta:
-        raise ValueError("that pattern's files are missing or damaged")
+        raise ValueError(i18n.t("error.pattern_damaged"))
     return meta, _read(folder / "progress.json", {})
 
 
@@ -137,7 +138,7 @@ def _check(meta, pattern_id):
                   and all(isinstance(c, list) and len(c) == 3 and all(isinstance(v, int) for v in c) for c in p["cells"])
                   for p in meta["pages"]))
     if not ok:
-        raise ValueError("not a pattern")
+        raise ValueError(i18n.t("error.not_pattern"))
 
 
 def unpack(root, pattern_id, data) -> None:
@@ -147,7 +148,7 @@ def unpack(root, pattern_id, data) -> None:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             if sum(i.file_size for i in z.infolist()) > MAX_UNPACKED:
-                raise ValueError("that pattern is too large")
+                raise ValueError(i18n.t("error.pattern_large"))
             meta = json.loads(z.read("meta.json"))
             _check(meta, str(pattern_id))
             building.mkdir(parents=True)
@@ -155,11 +156,11 @@ def unpack(root, pattern_id, data) -> None:
             for name in ["chart.pdf", *(f"page-{n}.png" for n in range(len(meta["pages"])))]:
                 content = z.read(name)
                 if not content.startswith(b"%PDF" if name == "chart.pdf" else b"\x89PNG"):
-                    raise ValueError("not a pattern")
+                    raise ValueError(i18n.t("error.not_pattern"))
                 (building / name).write_bytes(content)
         building.rename(target)
     except (KeyError, zipfile.BadZipFile) as exc:
-        raise ValueError("not a pattern") from exc
+        raise ValueError(i18n.t("error.not_pattern")) from exc
     finally:
         shutil.rmtree(building, ignore_errors=True)
 

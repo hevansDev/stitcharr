@@ -605,7 +605,7 @@ def test_starring_on_search_files_the_thread_too(open_page):
     page.fill("#code", "310")
     page.dispatch_event("#code", "input")
     page.wait_for_timeout(200)
-    star = page.locator("[data-own]", has_text="☆").first
+    star = page.locator("[data-own]:has(.ico-star-off)").first
     assert star.count() == 1
     key = star.get_attribute("data-own")
     star.click()

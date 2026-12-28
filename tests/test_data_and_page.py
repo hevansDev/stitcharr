@@ -3,6 +3,7 @@ import json
 import re
 
 from conftest import ROOT, DATA
+from floss_matcher import i18n
 from floss_matcher.page import build_page
 from floss_matcher.store import normalise
 
@@ -77,8 +78,15 @@ def test_the_page_is_a_single_self_contained_document():
     assert not re.search(r"url\(\s*['\"]?https?://|@import", html)
 
 
-def test_every_data_source_is_credited_on_the_sources_tab():
+def ui_in_english():
+    """The markup as written, with its words filled in."""
     ui = (ROOT / "src/floss_matcher/resources/ui.html").read_text(encoding="utf-8")
+    words = i18n.catalogue()
+    return re.sub(r"\{\{t:([\w.-]+)\}\}", lambda m: words[m[1]], ui)
+
+
+def test_every_data_source_is_credited_on_the_sources_tab():
+    ui = ui_in_english()
     for credit in ("Ink/Stitch", "Embroiderly", "CosmoToRGB", "HoangEditor", "ljcortesr", "Ratchet", "BeeWare", "GPL-3.0", "MIT"):
         assert credit in ui, credit
 
@@ -87,7 +95,7 @@ def test_the_whole_project_is_gpl3_and_says_so_everywhere():
     licence = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert "GNU GENERAL PUBLIC LICENSE" in licence and "Version 3, 29 June 2007" in licence
     assert "MIT License" not in licence, "the project's own licence is GPL-3.0, not MIT"
-    ui = (ROOT / "src/floss_matcher/resources/ui.html").read_text(encoding="utf-8")
+    ui = ui_in_english()
     sources = ui[ui.index('id="p-sources"'):]
     assert "GNU General Public License, version 3" in sources and "Hugh Evans" in sources
     assert "github.com/hevansDev/stitcharr" in sources
@@ -106,7 +114,7 @@ def test_sources_with_no_licence_are_never_described_as_licensed():
     for name in ("HoangEditor", "ljcortesr"):
         line = next(l for l in notice.splitlines() if name in l and l.startswith("|"))
         assert "No licence declared" in line
-    ui = (ROOT / "src/floss_matcher/resources/ui.html").read_text(encoding="utf-8")
+    ui = ui_in_english()
     assert ui.count("No licence declared by the author") == 2
 
 

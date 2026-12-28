@@ -11,6 +11,8 @@ import json
 import re
 from pathlib import Path
 
+from floss_matcher import i18n
+
 BRANDS = ("dmc", "anchor", "cosmo", "madeira")
 MAX_BYTES = 30_000_000
 MAX_PAGES = 200
@@ -99,13 +101,13 @@ def page_texts(path):
 
     path = Path(path)
     if path.stat().st_size > MAX_BYTES:
-        raise PdfImportError("that file is larger than 30 MB")
+        raise PdfImportError(i18n.t("error.pdf_large"))
     try:
         reader = PdfReader(path)
         if reader.is_encrypted and not reader.decrypt(""):
-            raise PdfImportError("that PDF needs a password")
+            raise PdfImportError(i18n.t("error.pdf_password"))
         if len(reader.pages) > MAX_PAGES:
-            raise PdfImportError(f"that PDF has more than {MAX_PAGES} pages")
+            raise PdfImportError(i18n.t("error.pdf_pages", count=MAX_PAGES))
         texts = []
         for page in reader.pages:
             try:
@@ -116,4 +118,4 @@ def page_texts(path):
     except PdfImportError:
         raise
     except Exception as exc:
-        raise PdfImportError("that file couldn't be read as a PDF") from exc
+        raise PdfImportError(i18n.t("error.pdf_unreadable")) from exc

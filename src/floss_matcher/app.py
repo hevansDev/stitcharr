@@ -11,7 +11,7 @@ from pathlib import Path
 import toga
 from toga.style import Pack
 
-from floss_matcher import android_picker, library, sync
+from floss_matcher import android_picker, i18n, library, sync
 from floss_matcher.links import opens_in_browser
 from floss_matcher.page import _js_json, build_page
 from floss_matcher.pdf_import import PdfImportError
@@ -73,6 +73,7 @@ class Stitcharr(toga.App):
 
     def startup(self):
         adopt_old_data(Path(self.paths.data))
+        i18n.current = i18n.system_language()
         self.saved = self.load_collection()
         self.view = toga.WebView(style=Pack(flex=1), on_navigation_starting=self.on_nav)
         self.show_page()
@@ -89,7 +90,7 @@ class Stitcharr(toga.App):
     def show_page(self):
         state = dict(self.saved, library=library.list_patterns(self.pattern_root))
         self.view.set_content("https://floss-matcher.invalid/",
-                              build_page(state))
+                              build_page(state, i18n.current))
 
     async def persist_loop(self):
         """The page keeps window.__collJSON up to date; write it out when it changes."""
@@ -182,7 +183,7 @@ class Stitcharr(toga.App):
             await self.delete_account()
         elif op == "signout":
             await asyncio.to_thread(self.account.sign_out)  # the stash stays on this device
-            self.sync_note = "Signed out. Your stash is still here."
+            self.sync_note = i18n.t("account.signed_out")
             await self.show_account()
         elif op == "cancel":
             self.signing_in = False
@@ -193,16 +194,15 @@ class Stitcharr(toga.App):
 
     async def delete_account(self):
         sure = await self.main_window.dialog(toga.ConfirmDialog(
-            "Delete account", "This deletes your account, stash and patterns from the server for good. "
-            "What is on this device stays."))
+            i18n.t("account.delete_title"), i18n.t("account.delete_app")))
         if not sure:
             return
         status, data = await asyncio.to_thread(self.account.request, "POST", "/api/me/delete", {"username": self.account.username})
         if status == 200:
             self.account.sign_out_locally()
-            self.sync_note = "Account deleted. Your stash is still here."
+            self.sync_note = i18n.t("account.deleted")
         else:
-            self.sync_note = data.get("detail") or "Couldn't delete the account."
+            self.sync_note = data.get("detail") or i18n.t("account.delete_failed")
         await self.show_account()
 
     async def sign_in(self):
@@ -215,10 +215,10 @@ class Stitcharr(toga.App):
                 if not self.signing_in:
                     return
                 if await asyncio.to_thread(self.account.finish_link, link["secret"]):
-                    self.sync_note, self.sync_due = "Syncing…", 0
+                    self.sync_note, self.sync_due = i18n.t("account.syncing"), 0
                     break
             else:
-                self.sync_note = "Sign-in timed out."
+                self.sync_note = i18n.t("account.timed_out")
         except SyncError as exc:
             self.sync_note = str(exc)
         self.signing_in = False
@@ -237,11 +237,11 @@ class Stitcharr(toga.App):
                     base, delay = mine, 2  # something changed while we were away: merge again
             self.account.remember(base)
             await self.sync_patterns()
-            self.sync_note = f"Synced at {datetime.now():%H:%M}."
+            self.sync_note = i18n.t("account.synced_at", time=f"{datetime.now():%H:%M}")
         except SyncError as exc:
             self.sync_note, delay = str(exc), 60
         except Exception as exc:
-            self.sync_note, delay = f"Couldn't sync: {exc}", 60
+            self.sync_note, delay = i18n.t("error.sync", reason=exc), 60
         self.sync_due = self.loop.time() + delay
         self.syncing = False
         await self.show_account()
@@ -261,7 +261,7 @@ class Stitcharr(toga.App):
                     library.save_progress(self.pattern_root, pattern_id, merged)
                 agreed[pattern_id] = merged
         self.account.remember_patterns(agreed)
-        if answer["changed"]:
+        if answer["changed"] or any(sent != merged for _, sent, merged in answer["progress"]):
             await self.call_page("__library", library.list_patterns(self.pattern_root))
 
     async def open_file(self, title, kind):
@@ -302,29 +302,29 @@ class Stitcharr(toga.App):
         name = Path(str(name)).name or f"floss-collection-{datetime.now():%Y-%m-%d}.csv"
         try:
             # BOM so Excel reads the accents and the ≈ in names correctly
-            saved = await self.save_file("Save CSV", name, "csv", text.encode("utf-8-sig"))
+            saved = await self.save_file(i18n.t("stash.save_csv"), name, "csv", text.encode("utf-8-sig"))
             if not saved:
-                await self.call_page("__exportDone", "Export cancelled.")
+                await self.call_page("__exportDone", i18n.t("stash.export_cancelled"))
                 return
-            await self.call_page("__exportDone", f"Saved {saved} ({max(0, text.count(chr(10)) - 1)} rows).")
+            await self.call_page("__exportDone", i18n.t("stash.saved_rows", name=saved, count=max(0, text.count(chr(10)) - 1)))
         except Exception as exc:
-            await self.call_page("__exportDone", f"Couldn't save the file: {exc}", True)
+            await self.call_page("__exportDone", i18n.t("error.save_file", reason=exc), True)
 
     async def import_csv(self):
         try:
-            path = await self.open_file("Import collection CSV", "csv")
+            path = await self.open_file(i18n.t("stash.import_title"), "csv")
             if not path:
-                await self.call_page("__exportDone", "Import cancelled.")
+                await self.call_page("__exportDone", i18n.t("stash.import_cancelled"))
                 return
             if path.stat().st_size > 5_000_000:
-                raise ValueError("that file is larger than 5 MB")
+                raise ValueError(i18n.t("error.csv_large"))
             await self.call_page("__importCSV", path.read_text(encoding="utf-8-sig"))
         except Exception as exc:
-            await self.call_page("__exportDone", f"Couldn't read the file: {exc}", True)
+            await self.call_page("__exportDone", i18n.t("error.read_file", reason=exc), True)
 
     async def choose_photo(self, then="__photo"):
         try:
-            path = await self.open_file("Choose a photo", "photo")
+            path = await self.open_file(i18n.t("photo.open_title"), "photo")
             if not path or path.stat().st_size > 20_000_000:
                 return
             suffix = path.suffix[1:].lower()
@@ -343,15 +343,15 @@ class Stitcharr(toga.App):
             if op == "export":
                 name, data = await asyncio.to_thread(library.export_with_key, self.pattern_root, command["id"], command["rows"])
                 if toga.platform.current_platform in ("android", "iOS"):
-                    saved = await self.save_file("Save PDF", name, "pdf", data)
-                    await self.call_page("__pdfDone", f"Saved {saved}." if saved else "Cancelled.", False)
+                    saved = await self.save_file(i18n.t("patterns.save_pdf_title"), name, "pdf", data)
+                    await self.call_page("__pdfDone", i18n.t("patterns.saved", name=saved) if saved else i18n.t("common.cancelled"), False)
                     return
                 folder = Path.home() / "Desktop"
                 out, n = folder / name, 2
                 while out.exists():  # never over an earlier copy
                     out, n = folder / f"{name[:-4]} {n}.pdf", n + 1
                 out.write_bytes(data)
-                await self.call_page("__pdfDone", f"Saved to your Desktop as {out.name}.", False)
+                await self.call_page("__pdfDone", i18n.t("patterns.saved_desktop", name=out.name), False)
             elif op == "add":
                 await self.add_pattern(str(command.get("brand", "dmc")))
             elif op == "open":
@@ -365,16 +365,16 @@ class Stitcharr(toga.App):
                     self.sync_due = 0
                 await self.call_page("__library", library.list_patterns(root))
         except PdfImportError as exc:
-            await self.call_page("__pdfDone", f"Couldn't add it: {exc}.", True)
+            await self.call_page("__pdfDone", i18n.t("error.add_pattern", reason=exc), True)
         except Exception as exc:
-            await self.call_page("__pdfDone", f"Something went wrong: {exc}", True)
+            await self.call_page("__pdfDone", i18n.t("error.wrong", reason=exc), True)
 
     async def add_pattern(self, brand):
-        path = await self.open_file("Add pattern PDF", "pdf")
+        path = await self.open_file(i18n.t("patterns.open_title"), "pdf")
         if not path:
-            await self.call_page("__pdfDone", "Cancelled.")
+            await self.call_page("__pdfDone", i18n.t("common.cancelled"))
             return
-        await self.call_page("__pdfDone", "Reading the chart…")
+        await self.call_page("__pdfDone", i18n.t("patterns.reading"))
         # A big chart takes a while to read, so keep it off the window's thread.
         meta = await asyncio.to_thread(library.add_pattern, path, self.pattern_root, brand)
         await self.call_page("__newPalette", meta["name"], meta["threads"])

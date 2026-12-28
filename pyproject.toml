@@ -13,6 +13,7 @@ author_email = "hugh.evans.dev@gmail.com"
 # The bundle and app name below keep the old "floss-matcher" id: changing either
 # would leave people's saved stash behind.
 [tool.briefcase.app.floss-matcher]
+icon = "assets/app-icon/stitcharr"
 formal_name = "Stitcharr"
 description = "Compare DMC and Anchor embroidery floss colours"
 sources = ["src/floss_matcher"]

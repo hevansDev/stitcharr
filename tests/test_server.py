@@ -29,6 +29,7 @@ from floss_matcher.page import build_page  # noqa: E402
 from stitcharr_server import admin, auth, db  # noqa: E402
 from stitcharr_server.app import create_app  # noqa: E402
 
+from test_i18n import pretend, untranslated  # noqa: E402
 from test_library import GRID, KEY, chart_pdf  # noqa: E402
 
 
@@ -710,3 +711,65 @@ def test_the_apps_page_works_where_browser_storage_is_refused(browser, tmp_path)
     page.goto((tmp_path / "app.html").as_uri())
     page.evaluate("window.__appSocial(null)")
     assert page.is_visible("#fbopen") and not errors
+
+
+def test_an_open_website_picks_up_another_devices_patterns_by_itself(live, browser, tmp_path):
+    address, _ = live
+    errors = []
+    ann = visit(browser, address, errors)
+    join(ann, "ann")
+    laptop = signed_in_app(address, tmp_path / "laptop", "ann")
+    here = tmp_path / "laptop" / "patterns"
+    here.mkdir(parents=True)
+    chart_pdf(tmp_path / "fox.pdf", [KEY, GRID])
+    meta = library.add_pattern(tmp_path / "fox.pdf", here)
+    app_sync(laptop, here)
+    ann.click("[data-tab=pattern]")
+    ann.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    ann.wait_for_selector("#plist >> text=fox")
+    ann.click("#plist [data-open]")
+    ann.wait_for_selector("#pview", state="visible")
+    ann.wait_for_timeout(800)
+    n, page_ = next((n, p) for n, p in enumerate(meta["pages"]) if p["cells"])
+    cell = f"{page_['cells'][0][0]},{page_['cells'][0][1]}"
+    library.save_progress(here, meta["id"], {"done": {str(n): [cell]}})
+    app_sync(laptop, here)
+    ann.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    ann.wait_for_function("([i, c, n]) => (window.__progJSON && JSON.parse(window.__progJSON)[i].done[n] || []).includes(c)",
+                          arg=[meta["id"], cell, str(n)])
+    assert not errors
+
+
+def test_the_website_and_its_link_pages_are_all_catalogue_words(live, browser, tmp_path, monkeypatch):
+    pretend(monkeypatch, tmp_path)
+    address, _ = live
+    errors, missed = [], []
+    ann = visit(browser, address, errors)
+
+    def look(page, stage, *typed):
+        page.wait_for_timeout(300)
+        missed.extend(f"{stage} | {x}" for x in untranslated(page, "ann", "A", *typed))  # and the initial
+
+    look(ann, "guest")
+    ann.click("[data-tab=account]")
+    look(ann, "account")
+    ann.click("[data-tab=pattern]")
+    look(ann, "patterns")
+    as_person(ann, address, "ann")
+    ann.click("[data-tab=account]")
+    ann.click("[data-acct=signin]")
+    ann.wait_for_function("() => document.querySelector('#acct small')")
+    ann.click("[data-tab=account]")
+    look(ann, "signed in")
+    ann.click("[data-acct=delete]")
+    look(ann, "delete?")
+    ann.click("dialog.ask [value=no]")
+    code = sync.Account(tmp_path / "laptop", address).start_link()["code"]
+    ann.goto(f"{address}/link/{code}")
+    look(ann, "link", code)
+    ann.click("#ok")
+    look(ann, "linked", code)
+    ann.goto(f"{address}/invite/{'x' * 43}")
+    look(ann, "used invitation")
+    assert not missed, "\n".join(dict.fromkeys(missed))
+    assert not errors
