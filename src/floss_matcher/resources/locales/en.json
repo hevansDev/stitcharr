@@ -62,7 +62,7 @@
   "boxes.heading": "Box locations & organisation",
   "boxes.yours": "Your boxes",
   "boxes.help_label": "Help: your boxes",
-  "boxes.help": "Compartments are lettered by row and numbered across, so A1 is top left and C6 is bottom right. “Spare per compartment” leaves that many bobbin spaces empty in each compartment so you can add new threads later without re-filing. If you have boxes of different shapes, add another type. Boxes are numbered in the order the types are listed, so Box 1 is the first box of the first type. Changing these settings doesn’t move locations you’ve already set.",
+  "boxes.help": "Compartments are lettered by row and numbered across, so A1 is top left and C6 is bottom right. A merged compartment holds one extra skein for each compartment in it. “Spare per compartment” leaves that many bobbin spaces empty in each compartment so you can add new threads later without re-filing. If you have boxes of different shapes, add another type. Boxes are numbered in the order the types are listed, so Box 1 is the first box of the first type. Changing these settings doesn’t move locations you’ve already set.",
   "boxes.add_type": "Add another type of box",
   "boxes.spare": "Spare per compartment",
   "boxes.split": "New compartment for each colour family",

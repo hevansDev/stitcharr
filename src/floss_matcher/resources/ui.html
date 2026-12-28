@@ -352,10 +352,13 @@ const compLabel=(ci,b)=>{const g=boxOf(b);return String.fromCharCode(65+Math.flo
 function compOf(b,ci){const g=boxOf(b),r=Math.floor(ci/g.cols),c=ci%g.cols;
  const m=(g.merges||[]).find(([mr,mc,h,w])=>r>=mr&&r<mr+h&&c>=mc&&c<mc+w);const[mr,mc,h,w]=m||[r,c,1,1];
  const cells=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)cells.push((mr+y)*g.cols+mc+x);
- return{ci:mr*g.cols+mc,r:mr,c:mc,h,w,cells,size:cells.length*g.per}}
+ return{ci:mr*g.cols+mc,r:mr,c:mc,h,w,cells,size:cells.length*(g.per+(cells.length>1?1:0))}}
 const comps=b=>{const g=boxOf(b);return Array.from({length:g.cols*g.rows},(_,ci)=>compOf(b,ci)).filter((m,ci)=>m.ci===ci)};
-const slotsOf=(b,m,per)=>{const full=boxOf(b).per;return m.cells.flatMap(cell=>Array.from({length:per||full},(_,p)=>cell*full+p+1))};
-const slotInfo=(sl,b)=>{const g=boxOf(b),cell=Math.floor((sl-1)/g.per),m=compOf(b,cell),i=Math.max(0,m.cells.indexOf(cell));return{comp:compLabel(m.ci,b),pos:i*g.per+(sl-1)%g.per+1,ci:m.ci,size:m.size}};
+// A merged compartment also holds one more skein for each compartment joined into it, where the dividers were.
+// Those are numbered from EXTRA, well above any ordinary slot, so ordinary slot numbers never move.
+const EXTRA=100000;
+const slotsOf=(b,m,per)=>{const full=boxOf(b).per,plain=m.cells.flatMap(cell=>Array.from({length:per||full},(_,p)=>cell*full+p+1));return m.cells.length>1?plain.concat(m.cells.map(cell=>EXTRA+cell+1)):plain};
+const slotInfo=(sl,b)=>{const g=boxOf(b),extra=sl>EXTRA,cell=extra?sl-EXTRA-1:Math.floor((sl-1)/g.per),m=compOf(b,cell),i=Math.max(0,m.cells.indexOf(cell));return{comp:compLabel(m.ci,b),pos:extra?m.cells.length*g.per+i+1:i*g.per+(sl-1)%g.per+1,ci:m.ci,size:m.size}};
 const locOrder=l=>{if(!l)return 1e12;const n=slotInfo(l.s,l.b);return l.b*1e8+n.ci*1e4+n.pos};
 const capacity=b=>{const g=boxOf(b);return g.cols*g.rows*g.per};
 const locText=k=>places(k).map(p=>t('boxes.location',p)).join('; ');
@@ -368,6 +371,9 @@ const inBox=(k,b)=>slots(k).some(x=>x.b===b);
 const slotOwner=(b,sl,except)=>st.coll.find(k=>k!==except&&slots(k).some(x=>x.b===b&&x.s===sl));
 // Skeins used up give their slots back; the first stays as the thread's home.
 function trimSlots(){st.coll.forEach(k=>{const l=st.loc[k];if(!l||!l.more)return;const keep=Math.max(0,(st.qty[k]??1)-1);if(l.more.length>keep)l.more=l.more.slice(0,keep);if(!l.more.length)delete l.more})}
+// After a split, skeins that were in the extra room lose those slots and are filed again.
+function dropExtras(b){const lost=st.coll.filter(k=>{const all=slots(k),keep=all.filter(x=>!(x.b===b&&x.s>EXTRA&&compOf(b,x.s-EXTRA-1).cells.length<2));if(keep.length===all.length)return false;
+  if(keep.length)st.loc[k]={b:keep[0].b,s:keep[0].s,...(keep.length>1?{more:keep.slice(1).map(x=>({b:x.b,s:x.s}))}:{})};else delete st.loc[k];return true});placeAll(lost)}
 // "A1 #1, 2" for skeins side by side, one entry per compartment.
 function places(k){const by=new Map();slots(k).forEach(x=>{const n=slotInfo(x.s,x.b),id=x.b+'|'+n.comp;if(!by.has(id))by.set(id,{box:x.b,compartment:n.comp,at:[]});by.get(id).at.push(n.pos)});
  return[...by.values()].map(p=>({...p,position:p.at.sort((a,z)=>a-z).join(', ')}))}
@@ -376,7 +382,7 @@ function parseLoc(b,compTxt,pos){const m=String(compTxt).trim().toUpperCase().ma
  if(!(b>=1&&b<=99))return null;const g=boxOf(b),r=m[1].charCodeAt(0)-65,c=+m[2]-1;if(!(r>=0&&r<g.rows&&c>=0&&c<g.cols&&pos>=1))return null;
  const cell=r*g.cols+c,k=compOf(b,cell);
  // Named by its top-left cell, the position runs through the whole compartment; any other cell means that cell alone.
- if(cell===k.ci){if(pos>k.size)return null;return{b,s:k.cells[Math.floor((pos-1)/g.per)]*g.per+(pos-1)%g.per+1}}
+ if(cell===k.ci){if(pos>k.size)return null;if(pos>k.cells.length*g.per)return{b,s:EXTRA+k.cells[pos-k.cells.length*g.per-1]+1};return{b,s:k.cells[Math.floor((pos-1)/g.per)]*g.per+(pos-1)%g.per+1}}
  return pos<=g.per?{b,s:cell*g.per+pos}:null}
 const locLine=t=>{
  if(st.editLoc===t.k){const n=t.l?slotInfo(t.l.s,t.l.b):null,l=st.editVals||(t.l?{b:t.l.b,comp:n.comp,pos:n.pos}:nextFree());
@@ -441,7 +447,7 @@ function mergeBar(b,where){
  const p=st.mergePick,g=boxOf(b),inside=p?(g.merges||[]).filter(m=>within(p,m)):[];
  const whole=inside.length===1&&p.r===inside[0][0]&&p.c===inside[0][1]&&p.h===inside[0][2]&&p.w===inside[0][3];
  const name=p?(p.h*p.w>1?t('boxes.span',{from:compLabel(p.r*g.cols+p.c,b),to:compLabel((p.r+p.h-1)*g.cols+p.c+p.w-1,b)}):compLabel(p.r*g.cols+p.c,b)):'';
- const say=!p?t('boxes.merge_start'):whole?t('boxes.merge_whole',{name}):p.h*p.w>1?t('boxes.merge_selected',{name,bobbins:p.h*p.w*g.per}):t('boxes.merge_next',{name});
+ const say=!p?t('boxes.merge_start'):whole?t('boxes.merge_whole',{name}):p.h*p.w>1?t('boxes.merge_selected',{name,bobbins:p.h*p.w*(g.per+1)}):t('boxes.merge_next',{name});
  return`<div class="mergebar"><div class="note" role="status" style="padding:0 0 6px">${esc(say)}</div><button class="mini wide" data-merge="join|${b}"${p&&p.h*p.w>1&&!whole?'':' disabled'}>${t('boxes.merge')}</button><button class="mini wide" data-merge="split|${b}"${inside.length?'':' disabled'}>${t('boxes.split_button')}</button><button class="mini wide" data-merge="done|${b}">${t('common.done')}</button></div>`}
 function mergeClick(e){
  const out=e.currentTarget,where=out.id==='mapout'?'map':'plan';
@@ -456,7 +462,7 @@ function mergeClick(e){
  else if(p){const keep=(g.merges||[]).filter(m=>!within(p,m));if(what==='join')keep.push([p.r,p.c,p.h,p.w]);
   // Each box keeps its own merges, even when several share a shape.
   st.boxes[b-1]={cols:g.cols,rows:g.rows,per:g.per,...(keep.length?{merges:keep}:{})};
-  st.editLoc=null;st.editVals=null;saveColl();renderThreads();renderMatch();if($('bplanout').innerHTML)renderPlan(false)}
+  dropExtras(b);st.editLoc=null;st.editVals=null;saveColl();renderThreads();renderMatch();if($('bplanout').innerHTML)renderPlan(false)}
  st.mergePick=null;st.mergeAt=null;renderMap();if($('bplanout').innerHTML)renderPlan(false);return true}
 $('mapout').addEventListener('click',e=>{if(mergeClick(e))e.stopImmediatePropagation()});
 $('bplanout').addEventListener('click',mergeClick);
@@ -482,7 +488,7 @@ function renderPlan(confirm){const{comps,order,skeins,boxes,have,over}=plan();co
  for(let b=1;b<=boxes;b++){const cs=comps.filter(c=>c.b===b),g=boxOf(b),per=effPer(b);
   const sum=cs.map(c=>t('boxes.filled_item',{name:c.label,count:c.items.length,size:c.per})).join(', '),merging=mergingAt(b,'plan');
   const cells=boxComps(b).map(m=>{const ci=m.ci,c=cs.find(x=>x.ci===ci);
-   const segs=Array.from({length:m.cells.length*per},(_,k)=>c&&c.items[k]?(()=>{const it=c.items[k],f=find(it.b,it.c),tip=compLabel(ci,b)+' · #'+(k+1)+' · '+bn(it.b)+' '+it.c+(f&&nameOf(f)?' · '+nameOf(f):'');return`<b style="background:${it.h}" title="${esc(tip)}" data-tip="${esc(tip)}"></b>`})():'<b class="x"></b>').join('');
+   const segs=Array.from({length:slotsOf(b,m,per).length},(_,k)=>c&&c.items[k]?(()=>{const it=c.items[k],f=find(it.b,it.c),tip=compLabel(ci,b)+' · #'+(k+1)+' · '+bn(it.b)+' '+it.c+(f&&nameOf(f)?' · '+nameOf(f):'');return`<b style="background:${it.h}" title="${esc(tip)}" data-tip="${esc(tip)}"></b>`})():'<b class="x"></b>').join('');
    const pick=merging&&st.mergePick,inPick=pick&&m.r>=pick.r&&m.r<pick.r+pick.h&&m.c>=pick.c&&m.c<pick.c+pick.w;
    const press=merging?` role="button" tabindex="0" data-cell="${b}|${ci}" aria-pressed="${!!inPick}" aria-label="${m.cells.length>1?t('boxes.compartment_merged',{name:compLabel(ci,b)}):t('boxes.compartment_name',{name:compLabel(ci,b)})}"`:'';
    return`<div class="bxc${c?'':' e'}${inPick?' pick':''}" style="${area(m)}"${press}><i>${compLabel(ci,b)}</i><span class="stk" style="--h:${Math.max(2,Math.min(8,Math.floor(40/per)))}px">${segs}</span></div>`}).join('');
