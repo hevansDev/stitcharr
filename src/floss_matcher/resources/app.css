@@ -317,7 +317,7 @@ html[data-theme="dark"] .ctools,html[data-theme="dark"] .row.key{background:#1c1
 #ph #phfile{width:100%;min-height:44px}
 #phout .pickb{width:100%;margin:0 0 6px;text-align:left}
 .phdot{display:inline-block;width:18px;height:18px;vertical-align:middle;border:1px solid #888}
-button.photo{margin:0 0 6px}
+button.photo{margin:0 0 6px;font-size:22px;line-height:1;min-width:48px;min-height:44px}
 html[data-theme="dark"] #ph{background:#1c1c1e;color:#f2f2f7}
 @media (prefers-color-scheme:dark){html:not([data-theme]) #ph{background:#1c1c1e;color:#f2f2f7}}
 

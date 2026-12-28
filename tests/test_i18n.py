@@ -244,7 +244,10 @@ def test_nothing_on_screen_is_left_in_english(monkeypatch, tmp_path, open_page):
     page.click("#tclr")
     look("remove all?")
     page.click("#tclrno")
-    dialog(".page.on .photo >> nth=0", "photo", "#phclose")
+    page.click(".page.on .photo >> nth=0")  # straight to the system's dialog; ours follows the picture
+    page.evaluate("window.__photo('data:image/png;base64,')")
+    look("photo")
+    page.click("#phclose")
 
     tab("palettes")
     helps("palettes")

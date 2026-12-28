@@ -22,6 +22,46 @@ async def _ask(app, intent):
     return await chosen
 
 
+async def pick_photo(app, folder):
+    """Android's chooser with the camera beside the gallery. Returns a copy of the picture, or None."""
+    from android.app import Activity
+    from android.content import Intent
+    from android.graphics import Bitmap
+    from android.provider import MediaStore
+    from java import jarray
+    from java.io import FileOutputStream
+
+    gallery = Intent(Intent.ACTION_GET_CONTENT)
+    gallery.addCategory(Intent.CATEGORY_OPENABLE)
+    gallery.setType("image/*")
+    chooser = Intent.createChooser(gallery, None)
+    # Without somewhere of ours to write to, the camera hands back a small preview: enough to pick a colour from.
+    chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, jarray(Intent)([Intent(MediaStore.ACTION_IMAGE_CAPTURE)]))
+    chosen = asyncio.get_running_loop().create_future()
+
+    def done(code, data):
+        if not chosen.done():
+            chosen.set_result(data if code == Activity.RESULT_OK else None)
+
+    app._impl.start_activity(chooser, on_complete=done)
+    result = await chosen
+    if result is None:
+        return None
+    if result.getData() is not None:
+        return copy_in(app._impl.native.getContentResolver().openFileDescriptor(result.getData(), "r").detachFd(),
+                       folder, "photo.jpg")
+    extras = result.getExtras()
+    picture = extras.get("data") if extras else None
+    if picture is None:
+        return None
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    target = Path(folder) / "photo.jpg"
+    out = FileOutputStream(str(target))
+    picture.compress(Bitmap.CompressFormat.JPEG, 92, out)
+    out.close()
+    return target
+
+
 async def pick_file(app, folder, mimes, fallback):
     """Ask for a file of one of these types and copy it into ``folder``. None if you back out."""
     from android.content import Intent

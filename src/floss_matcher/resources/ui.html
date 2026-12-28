@@ -770,14 +770,16 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="ph" aria-labelledby="p
 let phFor=null,phHex=null;
 const PHOTO_INPUTS='#tin,#ptxt,#code,#frq,#ownn,input[data-subnum]';
 function photoButtons(){document.querySelectorAll(PHOTO_INPUTS).forEach(i=>{if(i.dataset.photo)return;i.dataset.photo='1';
- const b=document.createElement('button');b.type='button';b.className='mini wide photo';b.textContent=t('photo.button');b.onclick=()=>{phFor=i;$('phout').textContent='';$('ph').showModal()};i.after(b)})}
+ const b=document.createElement('button');b.type='button';b.className='mini wide photo';b.innerHTML='<span class="ico ico-camera" aria-hidden="true"></span>';b.title=t('photo.button');b.setAttribute('aria-label',t('photo.button'));b.onclick=()=>takePhoto(i);i.after(b)})}
 new MutationObserver(photoButtons).observe(document.body,{childList:true,subtree:true});photoButtons();
 const inApp=!window.__WEB__;
 // iPhone and iPad's own file input offers the photo library and the camera, which the app's chooser can't.
 const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 $('phfile').hidden=inApp&&!iOS;$('phpick').hidden=!inApp||iOS;
 $('phpick').onclick=()=>{window.__photoReq=Date.now()};
-window.__photo=url=>{const img=new Image();img.onload=()=>{const cv=$('phcv'),k=Math.min(1,900/Math.max(img.width,img.height));cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);cv.hidden=false;$('phout').textContent=t('photo.tap')};
+// Straight to the system's own camera or photo dialog; ours opens once there is a picture to tap.
+function takePhoto(input){phFor=input;phHex=null;$('phout').textContent='';$('phcv').hidden=true;(inApp&&!iOS?$('phpick'):$('phfile')).click()}
+window.__photo=url=>{if(!$('ph').open)$('ph').showModal();const img=new Image();img.onload=()=>{const cv=$('phcv'),k=Math.min(1,900/Math.max(img.width,img.height));cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);cv.hidden=false;$('phout').textContent=t('photo.tap')};
  img.onerror=()=>{$('phout').textContent=t('photo.unreadable')};img.src=url};
 $('phfile').onchange=()=>{const f=$('phfile').files[0];$('phfile').value='';if(!f)return;const r=new FileReader();r.onload=()=>window.__photo(r.result);r.readAsDataURL(f)};
 function phShow(){if(!phHex)return;const l=lab(phHex),b=$('phbrand').value;

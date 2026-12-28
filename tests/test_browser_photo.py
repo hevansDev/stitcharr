@@ -14,6 +14,7 @@ def test_tapping_a_photo_offers_the_closest_threads_and_fills_the_box(open_page)
     page.click("[data-tab=threads]")
     page.fill("#tin", "dmc 310")
     page.click("#tin + button.photo")
+    assert page.evaluate("window.__photoReq") and not page.is_visible("#ph"), "straight to the system's dialog"
     page.evaluate(RED)
     page.wait_for_selector("#phcv:not([hidden])")
     page.select_option("#phbrand", "dmc")

@@ -614,4 +614,5 @@ def test_the_photo_dialog_offers_one_way_to_choose_a_picture(open_page):
     page = open_page(stash("dmc|310"))
     page.click("[data-tab=threads]")
     page.click("#p-threads .photo >> nth=0")
+    page.evaluate("window.__photo('data:image/png;base64,')")
     assert page.locator("#phpick").is_visible() != page.locator("#phfile").is_visible()

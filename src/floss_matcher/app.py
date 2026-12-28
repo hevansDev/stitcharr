@@ -324,7 +324,10 @@ class Stitcharr(toga.App):
 
     async def choose_photo(self, then="__photo"):
         try:
-            path = await self.open_file(i18n.t("photo.open_title"), "photo")
+            if toga.platform.current_platform == "android":  # the camera as well as the gallery
+                path = await android_picker.pick_photo(self, self.paths.cache / "import")
+            else:
+                path = await self.open_file(i18n.t("photo.open_title"), "photo")
             if not path or path.stat().st_size > 20_000_000:
                 return
             suffix = path.suffix[1:].lower()
